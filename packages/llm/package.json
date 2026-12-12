@@ -1,0 +1,29 @@
+{
+  "name": "@lazy-susan/llm",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Bring your own key: one interface over Claude, Gemini, OpenAI and any OpenAI-compatible endpoint.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^22.9.0",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.4"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "zod": "^4.6.7"
+  }
+}
