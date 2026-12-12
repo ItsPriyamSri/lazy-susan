@@ -14,7 +14,7 @@ RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
 # Chromium and a font it can draw text with. Without these the portal route has
 # nothing to launch on a host that is not a laptop.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends chromium fonts-liberation \
+ && apt-get install -y --no-install-recommends chromium fonts-liberation poppler-utils \
  && rm -rf /var/lib/apt/lists/*
 
 ENV CHROME_PATH=/usr/bin/chromium \
