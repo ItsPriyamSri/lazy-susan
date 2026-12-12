@@ -1,0 +1,31 @@
+{
+  "name": "@lazy-susan/agent",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Reads a live form, fills what the profile can prove, checks it stuck, and stops before anything that is yours.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@lazy-susan/core": "workspace:*",
+    "@lazy-susan/llm": "workspace:*",
+    "@lazy-susan/profile": "workspace:*",
+    "playwright-core": "^1.64.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.9.0",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.4"
+  }
+}

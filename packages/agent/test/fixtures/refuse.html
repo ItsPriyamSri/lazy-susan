@@ -1,0 +1,9 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Picky form</title></head>
+<body>
+<form onsubmit="return false">
+  <div><label for="nick">Nickname</label> <input id="nick"></div>
+  <div id="msg"></div>
+  <button type="button" onclick="document.getElementById('msg').innerHTML = document.getElementById('nick').value ? '' : '<span role=alert>Nickname is required.</span>'">Continue</button>
+</form>
+</body></html>

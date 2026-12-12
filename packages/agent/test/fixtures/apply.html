@@ -1,0 +1,96 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Testland Merit Scholarship 2026 - Step 1 of 2</title>
+<style>
+  body { font-family: sans-serif; max-width: 720px; margin: 24px auto; }
+  .row { margin: 12px 0; }
+  .pill input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .pill label { border: 1px solid #999; padding: 4px 10px; border-radius: 12px; margin-right: 6px; }
+  [role=listbox] { border: 1px solid #aaa; max-width: 420px; }
+  [role=option] { padding: 4px; cursor: pointer; }
+  .honeypot { display: none; }
+</style>
+</head>
+<body>
+<h1>Testland Merit Scholarship 2026</h1>
+<form id="f" onsubmit="return false">
+  <h2>Personal details</h2>
+  <div class="row"><label for="fullname">Full name *</label><br><input id="fullname" name="applicant_name"></div>
+  <div class="row"><label for="father">Father's name *</label><br><input id="father" name="father_name" required></div>
+  <div class="row"><input type="email" aria-label="Email address" name="em" required></div>
+  <div class="row"><input type="tel" placeholder="Mobile number" maxlength="10" name="mob" required></div>
+  <div class="row"><span>Date of birth *</span> <input name="dob" placeholder="DD/MM/YYYY"></div>
+  <fieldset class="row pill">
+    <legend>Gender *</legend>
+    <input type="radio" name="gender" id="g-m" value="M"><label for="g-m">Male</label>
+    <input type="radio" name="gender" id="g-f" value="F"><label for="g-f">Female</label>
+    <input type="radio" name="gender" id="g-o" value="O"><label for="g-o">Other</label>
+  </fieldset>
+  <div class="row"><label for="cat">Category</label>
+    <select id="cat"><option value="">-- Select --</option><option>General</option><option>OBC</option><option>SC</option><option>ST</option></select>
+  </div>
+  <div class="honeypot"><label for="hp">Leave this blank</label><input id="hp" name="website"></div>
+
+  <h2>Education</h2>
+  <div class="row"><label for="state">State of domicile *</label>
+    <select id="state" required><option value="">Select state</option><option>Karnataka</option><option>Kerala</option><option>Tamil Nadu</option></select>
+  </div>
+  <div class="row">
+    <label id="college-label">College *</label>
+    <input id="college" role="combobox" aria-labelledby="college-label" aria-autocomplete="list" aria-expanded="false" aria-controls="college-list" autocomplete="off">
+    <div id="college-list" role="listbox" hidden></div>
+  </div>
+  <div class="row"><marks-box></marks-box></div>
+  <div class="row"><iframe id="money" srcdoc='<label for="inc">Annual family income</label> <input id="inc" name="income">' style="height:50px;border:0"></iframe></div>
+  <div class="row"><label for="why">Why do you deserve this scholarship? (max 100 words) *</label><br>
+    <textarea id="why" rows="4" cols="60" maxlength="700" required></textarea></div>
+
+  <div id="errors"></div>
+  <button type="button" id="next">Next</button>
+</form>
+<script>
+  // A shadow-DOM component, as design systems ship them.
+  customElements.define("marks-box", class extends HTMLElement {
+    connectedCallback() {
+      const root = this.attachShadow({ mode: "open" });
+      root.innerHTML = '<label for="c12">Class 12 percentage</label> <input id="c12" name="class12">';
+    }
+  });
+
+  // A searchable dropdown that only shows choices once you type.
+  const colleges = ["Testland Institute of Technology, Bengaluru", "Testland University", "Riverside College of Arts", "Institute of Testing Sciences"];
+  const input = document.getElementById("college");
+  const list = document.getElementById("college-list");
+  let picked = "";
+  input.addEventListener("input", () => {
+    picked = "";
+    const q = input.value.toLowerCase();
+    list.innerHTML = "";
+    const hits = q ? colleges.filter((c) => c.toLowerCase().includes(q)) : [];
+    for (const c of hits) {
+      const o = document.createElement("div");
+      o.setAttribute("role", "option");
+      o.textContent = c;
+      o.addEventListener("click", () => { input.value = c; picked = c; list.hidden = true; input.setAttribute("aria-expanded", "false"); });
+      list.appendChild(o);
+    }
+    list.hidden = hits.length === 0;
+    input.setAttribute("aria-expanded", String(!list.hidden));
+  });
+
+  // The page checks its own required boxes before it lets you go on.
+  document.getElementById("next").addEventListener("click", () => {
+    const errs = [];
+    const need = { fullname: "Full name", father: "Father's name", why: "Why do you deserve this scholarship?" };
+    for (const [id, name] of Object.entries(need)) if (!document.getElementById(id).value.trim()) errs.push(name + " is required.");
+    if (!document.querySelector("input[name=gender]:checked")) errs.push("Choose a gender.");
+    if (!picked) errs.push("Pick your college from the list.");
+    const box = document.getElementById("errors");
+    box.innerHTML = errs.map((e) => '<p class="error">' + e + "</p>").join("");
+    if (!errs.length) location.href = "step2.html";
+  });
+</script>
+</body>
+</html>
