@@ -15,7 +15,7 @@ const DOCS = resolve(HERE, "../../../packages/corpus/docs");
  * session takes: the only difference is which Chrome the CDP connection points
  * at. Skipped rather than faked when no browser is installed.
  */
-const hasBrowser = ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"].some(
+const hasBrowser = Boolean(process.env.CHROME_PATH) || ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"].some(
   (p) => {
     try {
       return readFileSync(p) !== undefined;

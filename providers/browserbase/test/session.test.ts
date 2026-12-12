@@ -71,7 +71,7 @@ describe("from a value to a control", () => {
   });
 });
 
-const hasBrowser = ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"].some((p) => existsSync(p));
+const hasBrowser = Boolean(process.env.CHROME_PATH) || ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"].some((p) => existsSync(p));
 
 describe.skipIf(!hasBrowser)("a page with no field names", () => {
   let server: ReturnType<typeof createServer>;

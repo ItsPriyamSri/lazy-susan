@@ -21,6 +21,53 @@ called: the company is not in the folder.
 
 ![The morning list](screenshots/morning-list.png)
 
+## Any form, from your own documents
+
+The sample forms above are fixtures. The **Fill a form** page takes the address of a real one: a
+scholarship portal, an exam registration, a job application. The agent opens it in a real Chrome
+and works page by page:
+
+1. **Reads the page the way a person does.** Every box gets the label a person would read: the
+   `<label>`, the `aria-label`, or the text just before it when a site has neither. Radio groups,
+   styled dropdowns that are really `<div>`s, type-ahead boxes, date pickers with a format in the
+   placeholder, boxes inside iframes and shadow DOM. Hidden honeypot boxes are left alone.
+2. **Fills in order of trust.** Your saved answers first, then what this site was matched to last
+   time, then strict label rules, and only then one call to your model for the boxes nothing else
+   could place. A model's answer is checked against your profile before it is typed: if it cites a
+   fact, the value must be that fact; if it picks an option, the option must exist.
+3. **Checks the box took it.** Every value is read back after typing. A phone box with a mask, a
+   dropdown that silently refused, a date the site reformatted: a mismatch is reported, not
+   assumed.
+4. **Stops at what is yours.** A declaration, a password or OTP, a payment, a signature, a captcha,
+   and the Submit button. It shows you the page with green, amber and red outlines and says what
+   it needs. ID and account numbers are suggested from your documents but never typed without you.
+   Long answers are drafted from your profile for you to edit and approve.
+5. **Moves on when a page is done.** It presses Next only when every required box is filled, and
+   quotes the page's own error message if the site refuses.
+
+Every answer you give is kept in an answer bank and reused the next time any form asks the same
+question. The **Profile** page shows every value the agent can use and the file it came from, plus
+the values it will not use until you say yes.
+
+### Bring your own key
+
+The agent works with no model at all: it fills what label rules can prove. Paste a key on the
+**Settings** page and it also reads documents it has no rule for, reads photos and scans, places
+unusual form questions, and drafts long answers. Claude, Gemini and OpenAI keys are recognised from
+their shape; anything that speaks the OpenAI chat API (OpenRouter, Groq, Ollama, LM Studio, vLLM)
+works by base URL. Defaults: `claude-opus-5-5`, `gemini-3.8-flash`, `gpt-5.4-mini`; change the model
+in the same form.
+
+The key is written to `apps/brain/out/agent/llm.json`, readable only by your user, and no route
+ever returns it. A model's reading of a document is used only when the words it quotes are found in
+the file; a photo cannot be checked that way, so everything read from a photo waits for your yes.
+
+### Your browser
+
+By default the agent starts its own Chrome with a profile folder of its own, so a portal you sign
+in to once stays signed in. Or start your everyday Chrome with `--remote-debugging-port=9222`, give
+that address in Settings, and it opens one tab there and leaves the rest alone.
+
 ## Five verdicts
 
 | Verdict | Meaning | What the file gets |
@@ -42,14 +89,16 @@ pnpm night      # build the fixture documents and read them into extractions
 pnpm start      # http://localhost:4757
 ```
 
-`pnpm night` needs `poppler-utils` (`pdftotext`, `pdftoppm`). `pnpm warm` needs Ollama with
+`pnpm night` needs `poppler-utils` (`pdftotext`, `pdftoppm`). The form agent needs Chrome or
+Chromium; set `CHROME_PATH` if it is not in a standard place. `pnpm warm` needs Ollama with
 `gemma3:1b` pulled; without it the app falls back to label rules and a template paragraph, and
 says so.
 
 ```bash
-pnpm test       # 112 tests: resolver, essay check, journal, ledger, reader (PDF, DOCX, TXT), tracing, browser
-                #           session, field mapping, profile, token checks, voice, answers mirror,
-                #           deployment blueprint
+pnpm test       # 158 tests: resolver, essay check, journal, ledger, reader (PDF, DOCX, TXT), model reads
+                #           with quote checks, key settings, the form agent in a real Chrome, the agent API,
+                #           tracing, browser session, field mapping, profile, token checks, voice,
+                #           answers mirror, deployment blueprint
 pnpm report     # every number quoted in the write-up, computed from these files
 ```
 
@@ -196,10 +245,10 @@ tests instead: twelve facts from the resume, two from the notes, every one with 
 
 ## What is not built
 
-- No OCR. A photograph of a page is reported as unreadable, not guessed at.
-- No login, no submit, no CAPTCHA. A browser opens on a page you point it at, types the controls it
-  can match to a proven fact, rings the rest, and stops. The button at the bottom of the form is
-  yours to press.
+- No OCR without a model. With a vision-capable key, a photo is read and every value waits for
+  your yes; without one, it is reported as unreadable, not guessed at.
+- No submit, no CAPTCHA, no declarations, no OTPs. The agent stops at each of them. Sign-ins are
+  yours too: do them once in the agent's own Chrome window, or use your everyday Chrome.
 - No cloud by default. Nothing leaves the machine unless a key is set: not the documents, not the
   model call, not the trace. Temporal runs as a local dev server on `localhost:7233`.
 - The model runs on this laptop, which is a slow laptop. A form mapping takes between 78 and 152
