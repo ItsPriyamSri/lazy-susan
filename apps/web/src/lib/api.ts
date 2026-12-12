@@ -53,3 +53,7 @@ export async function uploadFile<T>(path: string, file: File): Promise<T> {
   form.append("file", file);
   return extract<T>(await api(path, { method: "POST", body: form }));
 }
+
+export async function deleteJson<T>(path: string): Promise<T> {
+  return extract<T>(await api(path, { method: "DELETE" }));
+}

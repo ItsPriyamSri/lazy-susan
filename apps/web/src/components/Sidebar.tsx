@@ -8,6 +8,8 @@ export function Sidebar(props: {
   forms: { id: string; title: string; kind: string; fields: number }[];
   openCounts: Record<string, number | undefined>;
   activeFormId: string | null;
+  activePage: string;
+  onPage: (page: "apply" | "profile" | "settings") => void;
   counters: { documents: number; facts: number; readable: number } | null;
   journal: { head: string; ok: boolean; entries: number } | null;
   serverUp: boolean;
@@ -33,14 +35,31 @@ export function Sidebar(props: {
       <nav className="nav" aria-label="Sections">
         <button
           type="button"
-          className={`nav-item${props.activeFormId === null ? " active" : ""}`}
+          className={`nav-item${props.activePage === "overview" ? " active" : ""}`}
           onClick={props.onOverview}
         >
           {navIcon("box")}
           <span>Overview</span>
         </button>
+        {(
+          [
+            ["apply", "globe", "Fill a form"],
+            ["profile", "check", "Profile"],
+            ["settings", "pen", "Settings"],
+          ] as const
+        ).map(([page, icon, label]) => (
+          <button
+            type="button"
+            key={page}
+            className={`nav-item${props.activePage === page ? " active" : ""}`}
+            onClick={() => props.onPage(page)}
+          >
+            {navIcon(icon)}
+            <span>{label}</span>
+          </button>
+        ))}
 
-        <div className="nav-section-title">Forms</div>
+        <div className="nav-section-title">Sample forms</div>
         {props.forms.map((f) => (
           <button
             type="button"

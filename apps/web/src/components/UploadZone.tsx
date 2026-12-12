@@ -5,7 +5,8 @@ import { plural } from "../lib/util";
 import { Icon } from "./Icons";
 import { messageOf } from "./Proof";
 
-const ACCEPT = ".pdf,.docx,.txt,.md";
+const ACCEPT = ".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp";
+const READABLE = /\.(pdf|docx|txt|md|png|jpe?g|webp)$/i;
 
 interface UploadItem {
   name: string;
@@ -28,8 +29,8 @@ export function UploadZone(props: { onUploaded: () => void }): JSX.Element {
     setItems((prev) => [...queued, ...prev].slice(0, 8));
     let changed = false;
     for (const f of files) {
-      if (!/\.(pdf|docx|txt|md)$/i.test(f.name)) {
-        setItems((prev) => mark(prev, f.name, { state: "error", error: "only .pdf, .docx, .txt and .md are read" }));
+      if (!READABLE.test(f.name)) {
+        setItems((prev) => mark(prev, f.name, { state: "error", error: "send a PDF, Word file, text file or a photo" }));
         continue;
       }
       try {
@@ -64,7 +65,7 @@ export function UploadZone(props: { onUploaded: () => void }): JSX.Element {
         onDrop={onDrop}
       >
         <Icon name="upload" />
-        <p>Drop a PDF, DOCX, TXT or MD file here</p>
+        <p>Drop a resume, marksheet, certificate or ID here (PDF, Word, text or a photo)</p>
         <button type="button" className="btn btn-quiet" onClick={() => inputRef.current?.click()}>
           Choose a file
         </button>
@@ -94,8 +95,9 @@ export function UploadZone(props: { onUploaded: () => void }): JSX.Element {
               {it.state === "error" && <p className="field-error">{it.error}</p>}
               {it.state === "done" && it.body && !it.body.readable && (
                 <p className="upload-unreadable">
-                  readable: no — it is a photograph of a page. Nickname a real scanner over it, or
-                  type the values when a field asks.
+                  {it.body.unconfirmed
+                    ? `It is a picture, so your model read it. Check its ${plural(it.body.unconfirmed, "value", "values")} on the Profile page before they are used.`
+                    : "It is a picture of a page. Add a model key in Settings to read pictures, or type the values when a form asks."}
                 </p>
               )}
               {it.state === "done" && it.body?.readable && it.body.extraction?.facts && it.body.extraction.facts.length > 0 && (
@@ -131,6 +133,9 @@ function UploadedLine(props: { body: UploadResponse }): JSX.Element {
       {plural(b.facts, "fact", "facts")} read
       {b.unplaced > 0 ? `, ${b.unplaced} unplaced` : ""}
       {b.kind !== "other" ? ` · ${b.kind.replace("_", " ")}` : ""}
+      {b.usedModel ? " · read with your model" : ""}
+      {b.unconfirmed ? ` · ${b.unconfirmed} to check on Profile` : ""}
+      {b.modelError ? ` · model failed: ${b.modelError}` : ""}
     </span>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { postJson } from "../lib/api";
 import { timeHHMM } from "../lib/util";
+import { useDictation } from "../lib/speech";
 import { Icon } from "./Icons";
 import { messageOf } from "./Proof";
 
@@ -57,6 +58,15 @@ export function ContextCard(props: {
     timer.current = setTimeout(() => void save(next, true), 800);
   };
 
+  // What you say is added to the end of the paragraph, then saved like typing.
+  const latest = useRef(text);
+  latest.current = text;
+  const dictation = useDictation((spoken) => {
+    if (!spoken) return;
+    const base = latest.current.trimEnd();
+    onChange(base ? `${base} ${spoken}` : spoken);
+  });
+
   return (
     <section className="card context-card" aria-label="About you">
       <header className="context-head">
@@ -85,9 +95,16 @@ export function ContextCard(props: {
           <Icon name="check" />
           Save
         </button>
+        {dictation.supported && (
+          <button type="button" className={`btn${dictation.listening ? " btn-amber" : " btn-quiet"}`} onClick={dictation.toggle}>
+            <Icon name="mic" />
+            {dictation.listening ? "Listening… tap to stop" : "Say it instead"}
+          </button>
+        )}
 
       </div>
       {error && <p className="field-error">{error}</p>}
+      {dictation.error && <p className="field-error">{dictation.error}</p>}
     </section>
   );
 }

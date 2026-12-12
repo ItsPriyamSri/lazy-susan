@@ -21,11 +21,20 @@ import type { NeedItem } from "./components/NeedsYou";
 import type { EssayCardState } from "./components/EssayCard";
 import type { BrowserView } from "./components/BrowserPanel";
 import { messageOf } from "./components/Proof";
+import { ApplyPage } from "./components/ApplyPage";
+import { ProfilePage } from "./components/ProfilePage";
+import { SettingsPage } from "./components/SettingsPage";
 
-type Route = { kind: "overview" } | { kind: "form"; formId: string };
+type Page = "apply" | "profile" | "settings";
+type Route = { kind: "overview" } | { kind: "form"; formId: string } | { kind: Page };
+
+const PAGES: Page[] = ["apply", "profile", "settings"];
+const PAGE_TITLES: Record<Page, string> = { apply: "Fill a form", profile: "Profile", settings: "Settings" };
 
 function routeFromHash(): Route {
   const id = window.location.hash.replace(/^#/, "");
+  const page = id.replace(/^\//, "") as Page;
+  if (id.startsWith("/") && PAGES.includes(page)) return { kind: page };
   return id ? { kind: "form", formId: id } : { kind: "overview" };
 }
 
@@ -356,6 +365,10 @@ export default function App(): JSX.Element {
     window.location.hash = "";
     setRoute({ kind: "overview" });
   };
+  const goPage = (page: Page): void => {
+    window.location.hash = `/${page}`;
+    setRoute({ kind: page });
+  };
   const goForm = (id: string): void => {
     window.location.hash = id;
     setRoute({ kind: "form", formId: id });
@@ -366,6 +379,12 @@ export default function App(): JSX.Element {
     body = <Skeleton />;
   } else if (status === "down") {
     body = <ApiBanner onRetry={() => void load()} />;
+  } else if (route.kind === "apply") {
+    body = <ApplyPage onToast={toast} />;
+  } else if (route.kind === "profile") {
+    body = <ProfilePage onToast={toast} onChanged={() => void refresh().catch(() => undefined)} />;
+  } else if (route.kind === "settings") {
+    body = <SettingsPage onToast={toast} />;
   } else if (route.kind === "overview" && state) {
     body = (
       <Overview
@@ -414,7 +433,11 @@ export default function App(): JSX.Element {
   }
 
   const title =
-    route.kind === "form" ? (activeForm?.title ?? route.formId) : "Your folder";
+    route.kind === "form"
+      ? (activeForm?.title ?? route.formId)
+      : route.kind === "overview"
+        ? "Your folder"
+        : PAGE_TITLES[route.kind];
 
   return (
     <div className="shell">
@@ -422,6 +445,8 @@ export default function App(): JSX.Element {
         forms={state?.forms ?? []}
         openCounts={openCounts}
         activeFormId={route.kind === "form" ? route.formId : null}
+        activePage={route.kind}
+        onPage={goPage}
         counters={
           state ? { documents: state.counters.documents, facts: state.counters.facts, readable: state.counters.readable } : null
         }

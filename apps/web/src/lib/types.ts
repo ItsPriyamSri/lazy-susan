@@ -234,6 +234,10 @@ export interface UploadResponse {
   readable: boolean;
   facts: number;
   unplaced: number;
+  /** Values the model proposed that the program could not confirm. */
+  unconfirmed?: number;
+  usedModel?: boolean;
+  modelError?: string;
   extraction: {
     facts?: { key: string; value: string }[];
     stats?: { unplaced?: string[] };
