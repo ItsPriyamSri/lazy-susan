@@ -16,7 +16,7 @@ import type { LlmSettings, Resolved } from "./settings.js";
 export interface Image {
   /** PNG or JPEG bytes, base64. */
   data: string;
-  mediaType: "image/png" | "image/jpeg";
+  mediaType: "image/png" | "image/jpeg" | "image/webp";
 }
 
 export interface Ask<T> {

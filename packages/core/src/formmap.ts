@@ -66,6 +66,16 @@ export function guessKey(label: string): string | null {
   return null;
 }
 
+/**
+ * True when a string is shaped like a key: lowercase dotted words, at least two
+ * segments, e.g. `education.class12.percentage`. The fixed vocabulary covers
+ * what every form asks; real forms ask for more (a board, a category, a
+ * father's name), and those get keys of the same shape rather than being lost.
+ */
+export function isValidKey(key: string): boolean {
+  return /^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+){1,5}$/.test(key) && key.length <= 80;
+}
+
 /** True when a value looks like a key this project knows. */
 export function isKnownKey(key: string): boolean {
   return Object.values(KEY).includes(key as never) || key.startsWith("documents.") || key.startsWith("essay.");
