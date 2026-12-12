@@ -25,6 +25,8 @@ import { fillHtml, fillPdf } from "./fill.js";
 import { pagePng } from "./pages.js";
 import { CORPUS, OUT, essayFor, loadState, rulesWith, runOf } from "./state.js";
 import { readContext, writeContext } from "./context.js";
+import { AgentServices, READABLE, agentRoutes, summary } from "./agent.js";
+import type { SmartRead } from "@lazy-susan/profile";
 
 const app = new Hono();
 let state = loadState();
@@ -115,6 +117,18 @@ function reloadState(): void {
   persist();
 }
 
+/** Your key, your answer bank, and the runs in a real browser. */
+const agentServices = new AgentServices({
+  dataDir: process.env.LS_DATA ?? join(OUT, "agent"),
+  docsDir: join(CORPUS, "docs"),
+  index: () => state.index,
+  docs: () => state.docs,
+  attest: (fact) => {
+    state.journal.append({ op: "attest", label: `confirmed ${fact.key}`, fact }, new Date().toISOString());
+    recalc();
+  },
+});
+
 /**
  * Answers from another machine come back before the first request is served.
  * Only answers: the documents were never sent anywhere, so this machine reads
@@ -196,34 +210,33 @@ app.post("/api/documents", async (c) => {
   if (!(file instanceof File)) return c.json({ error: "send one file in the `file` field" }, 400);
 
   const name = file.name.split(/[\\/]/).pop()?.replace(/[^\w.\- ()]/g, "").trim() ?? "";
-  if (!name || !/\.(pdf|docx|txt|md)$/i.test(name)) {
-    return c.json({ error: "only .pdf, .docx, .txt and .md are read" }, 400);
+  if (!name || !READABLE.test(name)) {
+    return c.json({ error: "send a .pdf, .docx, .txt, .md, or a photo (.png, .jpg, .webp)" }, 400);
   }
+  if (file.size > 25 * 1024 * 1024) return c.json({ error: "keep a file under 25 MB" }, 400);
 
   const docsDir = join(CORPUS, "docs");
   mkdirSync(docsDir, { recursive: true });
-  const path = join(docsDir, name);
-  writeFileSync(path, new Uint8Array(await file.arrayBuffer()));
+  writeFileSync(join(docsDir, name), new Uint8Array(await file.arrayBuffer()));
 
-  const extraction = readOne(docsDir, name);
+  // Rules first, then the person's own model if they gave a key. A model's
+  // value enters only when its quote is found in the file; the rest waits on
+  // the profile page for a yes.
+  const read = await agentServices.read(name);
+  saveExtraction(name, read);
+  return c.json({ ...summary(name, read), extraction: read.extraction });
+});
+
+/** Writes a read where the next start finds it, and folds it into the ledger now. */
+function saveExtraction(name: string, read: SmartRead): void {
   const extractionsDir = join(CORPUS, "extractions");
   mkdirSync(extractionsDir, { recursive: true });
   writeFileSync(
     join(extractionsDir, `${name.replace(/\.[^.]+$/, "")}.json`),
-    JSON.stringify(extraction, null, 2),
+    JSON.stringify(read.extraction, null, 2),
   );
-
   reloadState();
-
-  return c.json({
-    file: name,
-    kind: extraction.kind,
-    readable: extraction.readable,
-    facts: extraction.facts.length,
-    unplaced: extraction.stats.unplaced.length,
-    extraction,
-  });
-});
+}
 
 app.get("/api/form/:id", async (c) => {
   const formId = c.req.param("id");
@@ -502,6 +515,8 @@ app.post("/api/portal/close/:id", async (c) => {
 
 app.use("/files/*", serveStatic({ root: OUT }));
 // The pages a browser can be pointed at. A PDF is not one of them.
+app.route("/api", agentRoutes(agentServices, saveExtraction));
+
 app.use("/forms/*", serveStatic({ root: CORPUS }));
 app.use("/*", serveStatic({ root: join(import.meta.dirname, "../../web/dist") }));
 app.get("*", serveStatic({ path: join(import.meta.dirname, "../../web/dist/index.html") }));
@@ -510,7 +525,7 @@ app.get("*", serveStatic({ path: join(import.meta.dirname, "../../web/dist/index
 setInterval(() => void reapPortals(15), 5 * 60_000).unref();
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
-    void closeAllPortals().finally(() => process.exit(0));
+    void Promise.allSettled([closeAllPortals(), agentServices.closeAll()]).finally(() => process.exit(0));
   });
 }
 

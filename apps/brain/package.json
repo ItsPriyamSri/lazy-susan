@@ -22,7 +22,10 @@
     "@lazy-susan/auth0": "workspace:*",
     "@lazy-susan/atlas": "workspace:*",
     "@lazy-susan/render": "workspace:*",
-    "@lazy-susan/browserbase": "workspace:*"
+    "@lazy-susan/browserbase": "workspace:*",
+    "@lazy-susan/llm": "workspace:*",
+    "@lazy-susan/profile": "workspace:*",
+    "@lazy-susan/agent": "workspace:*"
   },
   "devDependencies": {
     "tsx": "^4.19.2",

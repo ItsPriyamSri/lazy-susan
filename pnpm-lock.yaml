@@ -20,6 +20,9 @@ importers:
       '@hono/node-server':
         specifier: ^1.13.7
         version: 1.19.17(hono@4.13.13)
+      '@lazy-susan/agent':
+        specifier: workspace:*
+        version: link:../../packages/agent
       '@lazy-susan/atlas':
         specifier: workspace:*
         version: link:../../providers/atlas
@@ -38,6 +41,12 @@ importers:
       '@lazy-susan/gemma':
         specifier: workspace:*
         version: link:../../providers/gemma
+      '@lazy-susan/llm':
+        specifier: workspace:*
+        version: link:../../packages/llm
+      '@lazy-susan/profile':
+        specifier: workspace:*
+        version: link:../../packages/profile
       '@lazy-susan/reader':
         specifier: workspace:*
         version: link:../../packages/reader
