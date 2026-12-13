@@ -66,10 +66,28 @@ function uploadFor(field: Field, uploads: Upload[]): Upload | undefined {
   const text = `${field.label} ${field.hint ?? ""}`;
   for (const [re, kinds] of UPLOAD_HINTS) {
     if (!re.test(text)) continue;
-    const hit = uploads.find((u) => kinds.includes(u.kind));
-    if (hit) return hit;
+    const fits = uploads.filter((u) => kinds.includes(u.kind));
+    if (fits.length) return closestByName(text, fits);
   }
   return undefined;
+}
+
+const FILLER = new Set(["attach", "upload", "your", "file", "copy", "scan", "please", "here", "document", "latest", "recent"]);
+
+/** Of the files that fit, the one whose name or title shares the most words with the box. */
+function closestByName(text: string, fits: Upload[]): Upload {
+  const words = (text.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter((w) => !FILLER.has(w));
+  let best = fits[0]!;
+  let bestScore = -1;
+  for (const u of fits) {
+    const name = `${u.file} ${u.title ?? ""}`.toLowerCase().replace(/[^a-z]+/g, " ");
+    const score = words.filter((w) => name.includes(w) || name.includes(w.slice(0, 5))).length;
+    if (score > bestScore) {
+      best = u;
+      bestScore = score;
+    }
+  }
+  return best;
 }
 
 function valueOf(profile: ProfileItem[], key: string): ProfileItem | undefined {

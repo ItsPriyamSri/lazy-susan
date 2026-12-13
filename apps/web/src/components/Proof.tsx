@@ -28,10 +28,10 @@ function PdfProof(props: { source: DocumentSource }): JSX.Element {
       ) : (
         <div className="proof-page">
           <img
-            src={`/api/page/${props.source.file}/${page}`}
+            src={`/api/documents/${encodeURIComponent(props.source.file)}/pages/${page}`}
             alt={`Page ${page} of ${props.source.file}`}
             loading="lazy"
-            onError={() => setErr(`The brain could not render page ${page} of ${props.source.file}.`)}
+            onError={() => setErr(`Could not show page ${page} of ${props.source.file}.`)}
           />
           {props.source.bbox && props.source.bbox.w > 0 && props.source.bbox.h > 0 && (
             <div
@@ -63,7 +63,7 @@ function LinesProof(props: { source: DocumentSource; maxLines?: number }): JSX.E
     let alive = true;
     setLines(null);
     setErr("");
-    getJson<DocumentTextResponse>(`/api/document/${props.source.file}`)
+    getJson<DocumentTextResponse>(`/api/documents/${encodeURIComponent(props.source.file)}/text`)
       .then((body) => {
         if (alive) setLines(body.lines);
       })
@@ -102,7 +102,7 @@ function LinesProof(props: { source: DocumentSource; maxLines?: number }): JSX.E
 export function messageOf(err: unknown): string {
   if (err instanceof Error) {
     return /^Network/.test(err.message) || err.message === "Failed to fetch"
-      ? "The brain is not reachable."
+      ? "Can't reach Lazy Susan on this machine."
       : err.message;
   }
   return "Something went wrong.";

@@ -91,9 +91,8 @@ export interface Run {
   fields: FieldResult[];
   counts: Counts;
   askList: FieldResult[];
-  indexHash: string;
-  /** The build contract names this; the running server does not always send it. */
-  hash?: string;
+  /** A fingerprint of the facts the run read. Not shown; kept for debugging. */
+  indexHash?: string;
 }
 
 export interface FormResponse {
@@ -124,25 +123,14 @@ export interface ApiState {
   };
   documents: DocumentSummary[];
   forms: { id: string; title: string; kind: string; fields: number }[];
-  indexHash: string;
-  journal: {
-    entries: number;
-    head: string;
-    verified: { ok: boolean; brokenAt?: number };
-  };
+  /** How many answers you have given (typed, picked or resolved). */
+  answers: number;
   context: { text: string; savedAt?: string };
   keys: Record<string, string>;
-  /** deployment is present on the health payload; tolerated here when absent. */
-  deployment?: {
-    configured: boolean;
-    keys?: { key: string; set: boolean }[];
-  };
 }
 
 export interface HealthResponse {
   ok: boolean;
-  documents?: number;
-  deployment?: ApiState["deployment"];
 }
 
 export interface AnnotatedSentence {
@@ -171,15 +159,12 @@ export interface EssayResponse {
 
 export interface AnswerResponse {
   ok: boolean;
-  indexHash: string;
   already?: boolean;
 }
 
 export interface UndoResponse {
   ok: boolean;
-  removed: { seq: number; label: string; hash: string } | null;
-  before: string;
-  after: string;
+  removed: { label: string } | null;
 }
 
 export interface FillResponse {
@@ -193,11 +178,13 @@ export interface FillResponse {
 
 export interface DocumentTextResponse {
   file: string;
-  format: "text" | "pdf";
+  /** "pdf" for files with pages (no lines then); otherwise the text format read. */
+  format: string;
   lines: string[];
 }
 
-export interface UploadResponse {
+/** What reading a document says, for an upload and for "Read again". */
+export interface ReadSummary {
   file: string;
   kind: string;
   readable: boolean;
@@ -207,9 +194,17 @@ export interface UploadResponse {
   unconfirmed?: number;
   usedModel?: boolean;
   modelError?: string;
+  image?: boolean;
+}
+
+export interface DeleteDocumentResponse {
+  ok: boolean;
+  documents: number;
+}
+
+export interface UploadResponse extends ReadSummary {
   extraction: {
     facts?: { key: string; value: string }[];
     stats?: { unplaced?: string[] };
   };
 }
-

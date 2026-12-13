@@ -1,134 +1,43 @@
-import { useState } from "react";
-import type { Candidate, Verdict } from "../lib/types";
-
 export interface NeedItem {
-  /** Stable per instance: `${formId}::${key}` or `${formId}::essay::${question}` */
   id: string;
-  formId: string;
-  formTitle: string;
   label: string;
   reason: string;
-  verdict: Verdict | "ESSAY";
-  key: string;
-  candidates?: Candidate[];
-}
-
-interface AnswerFn {
-  (formId: string, key: string, value: string, against?: string): Promise<string | null>;
+  /** What the button says, verb first. */
+  action: string;
+  onAction: () => void;
 }
 
 /**
- * Everything the folder cannot prove, in one amber panel. Each line says which
- * form, what it asked, why the app stopped, and gives you a box to finish it.
+ * What waits on you, in one amber panel: values to check on the Profile page,
+ * or a form the agent stopped on. Each line says why and takes you there.
  */
-export function NeedsYou(props: {
-  items: NeedItem[];
-  onAnswer: AnswerFn;
-  onToast: (text: string) => void;
-}): JSX.Element {
+export function NeedsYou(props: { items: NeedItem[] }): JSX.Element {
   const hasItems = props.items.length > 0;
 
   return (
-    <section className="card needs" aria-label="Needs you">
+    <section className={`card needs${hasItems ? "" : " needs-empty"}`} aria-label="Needs you">
       <header className="needs-head">
         <div>
           <h3 className="needs-title">Needs you</h3>
-          {hasItems ? (
-            <p className="needs-sub">{props.items.length} things only you can answer.</p>
-          ) : (
-            <p className="needs-sub">Nothing needs you. That is the whole point.</p>
-          )}
+          <p className="needs-sub">{hasItems ? `${props.items.length} to look at.` : "Nothing needs you right now."}</p>
         </div>
       </header>
 
-      <ul className="needs-list">
-        {props.items.map((it) => (
-          <NeedRow key={it.id} item={it} onAnswer={props.onAnswer} onToast={props.onToast} />
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function NeedRow(props: { item: NeedItem; onAnswer: AnswerFn; onToast?: ((text: string) => void) | undefined }): JSX.Element {
-  const it = props.item;
-  const [text, setText] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-
-  const save = async (value: string): Promise<void> => {
-    if (!value.trim()) return;
-    setSaving(true);
-    setError(null);
-    const chosen = it.candidates?.find((c) => c.value === value.trim());
-    const other = it.candidates?.find((c) => c !== chosen);
-    const err = await props.onAnswer(
-      it.formId,
-      it.key,
-      value.trim(),
-      it.verdict === "CONFLICT" ? other?.file : undefined,
-    );
-    setSaving(false);
-    if (err) setError(err);
-    else {
-      setText("");
-      props.onToast?.(`Recorded for ${it.formTitle}.`);
-    }
-  };
-
-  return (
-    <li className="need-row">
-      <div className="need-text">
-        <span className="need-label">{it.label}</span>
-        <span className="need-form mono">{it.formTitle}</span>
-      </div>
-      <p className="need-reason">{it.reason}</p>
-
-      {it.candidates && it.candidates.length > 0 && (
-        <div className="need-candidates">
-          {it.candidates.map((c, i) => (
-            <button
-              type="button"
-              key={i}
-              className="btn btn-chip"
-              onClick={() => setText(c.value)}
-              title={`${c.file}${c.issued ? `, issued ${c.issued}` : ""}`}
-            >
-              {c.value}
-              <span className="chip-why">{c.file.replace(/\.pdf$/, "")}</span>
-            </button>
+      {hasItems && (
+        <ul className="needs-list">
+          {props.items.map((it) => (
+            <li key={it.id} className="need-row need-row-link">
+              <div className="need-text">
+                <span className="need-label">{it.label}</span>
+                <p className="need-reason">{it.reason}</p>
+              </div>
+              <button type="button" className="btn btn-amber" onClick={it.onAction}>
+                {it.action}
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-
-      <div className="need-compose">
-        {it.verdict === "ESSAY" ? (
-          <textarea
-            className="input"
-            rows={3}
-            value={text}
-            placeholder="Your answer, in your words"
-            onChange={(e) => setText(e.target.value)}
-            aria-label={`Your answer for ${it.label} on ${it.formTitle}`}
-          />
-        ) : (
-          <input
-            type="text"
-            className="input"
-            value={text}
-            placeholder="Your answer"
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") void save(text);
-            }}
-            aria-label={`Your answer for ${it.label} on ${it.formTitle}`}
-          />
-        )}
-        <button type="button" className="btn btn-amber" disabled={!text.trim() || saving} onClick={() => void save(text)}>
-          {saving ? "Recording…" : "Record"}
-        </button>
-      </div>
-      {error && <p className="field-error">{error}</p>}
-    </li>
+    </section>
   );
 }

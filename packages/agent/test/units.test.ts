@@ -152,4 +152,26 @@ describe("planPage", () => {
     expect(plan.modelError).toMatch(/rate limited/);
     expect(plan.decisions[0]!.action).toBe("ask");
   });
+
+  it("attaches the file that fits the box, and leaves ID documents to you", async () => {
+    const uploads = [
+      { kind: "education", file: "enrolment-letter.pdf", path: "/d/enrolment-letter.pdf", title: "Confirmation of Enrolment" },
+      { kind: "education", file: "marksheet-2026.pdf", path: "/d/marksheet-2026.pdf", title: "Statement of Marks" },
+      { kind: "identity", file: "passport.pdf", path: "/d/passport.pdf" },
+    ];
+    const plan = await planPage({
+      snap: snap([
+        field({ id: "m", kind: "file", label: "Attach your marksheet" }),
+        field({ id: "p", kind: "file", label: "Upload passport" }),
+      ]),
+      host: "x.test",
+      profile,
+      uploads,
+      memory: new Memory(),
+    });
+    const [m, p] = plan.decisions;
+    expect(m!.action).toBe("fill");
+    expect(JSON.stringify(m)).toContain("marksheet-2026.pdf");
+    expect(p!.action).toBe("stop");
+  });
 });

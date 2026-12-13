@@ -17,8 +17,9 @@ export interface FormViewProps {
   canUndo: boolean;
   onUndo: () => void;
   essays: EssayCardState[];
-  onEssayQuestion: (slot: string, question: string) => void;
-  onEssayModel: (slot: string, question: string) => void;
+  /** Drafts one paragraph question; `allowModel` uses your own model. */
+  onEssay: (card: EssayCardState, allowModel: boolean) => void;
+  hasModel: boolean;
   answerFallbackKey: string;
   /** Opens this sample in the agent's real browser. */
   onOpenInBrowser: () => void;
@@ -35,6 +36,14 @@ export function FormView(props: FormViewProps): JSX.Element {
   const run = props.res.run;
 
   const rows = run.fields.filter((r) => r.field.type !== "textarea");
+  // Every paragraph question the form asks gets a card; a draft is only
+  // fetched when you ask for one.
+  const cards: EssayCardState[] = run.fields
+    .filter((r) => r.field.type === "textarea")
+    .map(
+      (r) =>
+        props.essays.find((c) => c.slot === r.field.id) ?? { slot: r.field.id, question: r.field.label, key: r.field.key },
+    );
   const filled = rows.filter((r) => r.verdict === "FILLED").length;
   const total = rows.length;
 
@@ -82,28 +91,27 @@ export function FormView(props: FormViewProps): JSX.Element {
       )}
 
       <section className="essay-section" aria-label="Paragraph questions">
-        {props.essays.length > 0 ? (
+        {cards.length > 0 && (
           <>
             <span className="label-caps">Your words</span>
             <p className="essay-lead muted">
-              Paragraph questions get traced drafts too: every sentence chips the facts it leans
-              on, and anything invented is struck in the open.
+              Long answers are drafted from your documents. Every sentence has to rest on a fact you can check; anything
+              else is removed and shown to you.
             </p>
-          {props.essays.map((card) => (
-            <EssayCard
-              key={card.slot}
-              formId={run.formId}
-              card={card}
-              saved={run.fields.find((r) => r.field.id === card.slot && r.verdict === "FILLED")?.value}
-              answerKeyFallback={props.answerFallbackKey}
-              onModel={() => props.onEssayModel(card.slot, card.question || card.slot)}
-              onDraft={() => props.onEssayQuestion(card.slot, card.question || card.slot)}
-              onAnswer={props.onAnswer}
-            />
-          ))}
+            {cards.map((card) => (
+              <EssayCard
+                key={card.slot}
+                formId={run.formId}
+                card={card}
+                saved={run.fields.find((r) => r.field.id === card.slot && r.verdict === "FILLED")?.value}
+                answerKeyFallback={props.answerFallbackKey}
+                hasModel={props.hasModel}
+                onModel={() => props.onEssay(card, true)}
+                onDraft={() => props.onEssay(card, false)}
+                onAnswer={props.onAnswer}
+              />
+            ))}
           </>
-        ) : (
-          <span className="label-caps">Your words</span>
         )}
       </section>
 

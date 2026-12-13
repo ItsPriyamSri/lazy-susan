@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getJson, postJson } from "./lib/api";
+import type { LlmResponse } from "./lib/agent";
 import type {
   ApiState,
   EssayResponse,
@@ -15,8 +16,7 @@ import { ProvenanceDrawer } from "./components/ProvenanceDrawer";
 import { Sidebar } from "./components/Sidebar";
 import { ApiBanner, Skeleton } from "./components/States";
 import { TopBar } from "./components/TopBar";
-import { Toasts } from "./components/Toasts";
-import type { NeedItem } from "./components/NeedsYou";
+import { Toasts, type ToastItem, type ToastTone } from "./components/Toasts";
 import type { EssayCardState } from "./components/EssayCard";
 import { messageOf } from "./components/Proof";
 import { ApplyPage } from "./components/ApplyPage";
@@ -49,12 +49,21 @@ export default function App(): JSX.Element {
   const [fillError, setFillError] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<FieldResult | null>(null);
   const [changes, setChanges] = useState(0);
-  const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
+  const [llmConfigured, setLlmConfigured] = useState(false);
+  // Bumped by the Refresh button, so pages that load their own data load again.
+  const [epoch, setEpoch] = useState(0);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
 
-  const toast = useCallback((text: string) => {
+  // What refresh() reads without being rebuilt each time they change.
+  const routeRef = useRef(route);
+  routeRef.current = route;
+  const monthsRef = useRef(months);
+  monthsRef.current = months;
+
+  const toast = useCallback((text: string, tone: ToastTone = "ok") => {
     const id = Date.now() + Math.random();
-    setToasts((prev) => [...prev, { id, text }]);
-    window.setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 4000);
+    setToasts((prev) => [...prev, { id, text, tone }]);
+    window.setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), tone === "error" ? 7000 : 4000);
   }, []);
 
   useEffect(() => {
@@ -79,39 +88,53 @@ export default function App(): JSX.Element {
     }
   }, []);
 
-  /** The folder and every form run, refetched together after any change. */
-  const refresh = useCallback(async (monthOverride?: number): Promise<void> => {
+  /**
+   * The folder, and the run of the form that is open, refetched after any
+   * change. Other forms are run when you open them, not before.
+   */
+  const refresh = useCallback(async (): Promise<void> => {
     const body = await getJson<ApiState>("/api/state");
     setState(body);
-    const ids = body.forms.map((f) => f.id);
-    const results = await Promise.all(
-      ids.map((id) =>
-        getJson<FormResponse>(`/api/form/${id}?months=${monthOverride ?? months}`).catch(
-          () => undefined,
-        ),
-      ),
-    );
-    setRuns(Object.fromEntries(ids.map((id, i) => [id, results[i]])));
-  }, [months]);
-
-  useEffect(() => {
-    void (async () => {
-      await load();
-      try {
-        await refresh();
-      } catch {
-        // The banner already tells the reader what to do.
-      }
-    })();
-    // One wiring on mount; later reloads come from the refresh button.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const r = routeRef.current;
+    const id = r.kind === "form" && body.forms.some((f) => f.id === r.formId) ? r.formId : null;
+    // An answer can change any form's run, so the others are dropped, not kept stale.
+    const res = id ? await getJson<FormResponse>(formPath(id, monthsRef.current)).catch(() => undefined) : undefined;
+    setRuns(id ? { [id]: res } : {});
   }, []);
 
   useEffect(() => {
-    if (status === "ready") void refresh(months).catch(() => undefined);
-    // Changing the tolerance re-runs every form on the server.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [months]);
+    void load();
+  }, [load]);
+
+  // Opening a form, or changing how old address proof may be, runs that form.
+  const activeId = route.kind === "form" ? route.formId : null;
+  useEffect(() => {
+    if (status !== "ready" || !activeId) return;
+    let alive = true;
+    getJson<FormResponse>(formPath(activeId, months))
+      .then((res) => {
+        if (alive) setRuns((prev) => ({ ...prev, [activeId]: res }));
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [activeId, months, status]);
+
+  // Whether a model key is set, read again on every page change, since the
+  // Settings page is where it changes.
+  useEffect(() => {
+    if (status !== "ready") return;
+    let alive = true;
+    getJson<LlmResponse>("/api/llm")
+      .then((r) => {
+        if (alive) setLlmConfigured(r.settings.configured);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [route.kind, status]);
 
   // --- answers --------------------------------------------------------------
   const answer = useCallback(
@@ -138,11 +161,11 @@ export default function App(): JSX.Element {
         setChanges((n) => Math.max(0, n - 1));
         toast(`Undone: ${res.removed.label}`);
       } else {
-        toast("Nothing is left to undo.");
+        toast("Nothing is left to undo.", "info");
       }
       await refresh();
     } catch (e) {
-      toast(messageOf(e));
+      toast(messageOf(e), "error");
     }
   }, [refresh, toast]);
 
@@ -193,41 +216,6 @@ export default function App(): JSX.Element {
     [],
   );
 
-  /**
-   * Every paragraph question the form actually asks, drafted on open.
-   *
-   * The run names each textarea and its key, so the card is the form's own
-   * wording rather than a guess, and an answer goes back under the key the form
-   * reads. `allowModel:false` is instant: it either drafts from the folder or
-   * refuses, and the model stays a deliberate second click.
-   */
-  useEffect(() => {
-    // Every form's paragraph questions, not just the one on screen: a refused
-    // question about the company has to be visible from the folder view,
-    // because it is one of the things the whole app cannot answer.
-    for (const [formId, res] of Object.entries(runs)) {
-      if (!res) continue;
-      for (const r of res.run.fields) {
-        if (r.field.type !== "textarea") continue;
-        const slot = r.field.id;
-        const existing = essays[formId]?.find((c) => c.slot === slot);
-        if (existing) {
-          if (!existing.key) {
-            setEssays((prev) => ({
-              ...prev,
-              [formId]: (prev[formId] ?? []).map((c) => (c.slot === slot ? { ...c, key: r.field.key } : c)),
-            }));
-          }
-          continue;
-        }
-        void askEssay(formId, slot, r.field.label, false, r.field.key);
-      }
-    }
-    // `essays` is intentionally not a dependency: each slot is created once and
-    // the loop skips what exists.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [runs]);
-
   // --- the open form --------------------------------------------------------
   const activeForm = useMemo(
     () => (route.kind === "form" ? state?.forms.find((f) => f.id === route.formId) : undefined),
@@ -239,7 +227,7 @@ export default function App(): JSX.Element {
     setFillBusy(true);
     setFillError(null);
     try {
-      const r = await postJson<FillResponse>(`/api/fill/${activeForm.id}`, {});
+      const r = await postJson<FillResponse>(`/api/fill/${encodeURIComponent(activeForm.id)}?months=${months}`, {});
       setFill((prev) => ({ ...prev, [activeForm.id]: r }));
       toast("Filled copy written. Nothing was sent.");
     } catch (e) {
@@ -247,62 +235,9 @@ export default function App(): JSX.Element {
     } finally {
       setFillBusy(false);
     }
-  }, [activeForm, toast]);
+  }, [activeForm, months, toast]);
 
-  // --- needs you ------------------------------------------------------------
   const fallbackKey = useMemo(() => state?.keys["context"] ?? "person.context", [state]);
-
-  const needs = useMemo<NeedItem[]>(() => {
-    if (!state) return [];
-    const items: NeedItem[] = [];
-    // An answer is against a key, not a form, so the same gap on two forms is
-    // one thing to do, not two.
-    const seen = new Set<string>();
-    for (const f of state.forms) {
-      const res = runs[f.id];
-      if (!res) continue;
-      for (const r of res.run.askList) {
-        // A paragraph is a card of its own, with its own refusal. Listing it
-        // twice would make the panel look busier than the form is.
-        if (r.field.type === "textarea") continue;
-        if (seen.has(r.field.key)) continue;
-        seen.add(r.field.key);
-        items.push({
-          id: `${f.id}::${r.field.id}`,
-          formId: f.id,
-          formTitle: res.run.formTitle,
-          label: r.field.label,
-          reason: r.reason,
-          verdict: r.verdict,
-          key: r.field.key,
-          candidates: r.candidates,
-        });
-      }
-    }
-    for (const [formId, cards] of Object.entries(essays)) {
-      const title = state.forms.find((f) => f.id === formId)?.title ?? formId;
-      for (const card of cards) {
-        // A refused paragraph you have since answered is not still refused.
-        const field = runs[formId]?.run.fields.find((r) => r.field.id === card.slot);
-        if (field?.verdict === "FILLED") continue;
-        if (card.view?.draft.refused) {
-          const key = card.key ?? fallbackKey;
-          if (seen.has(key)) continue;
-          seen.add(key);
-          items.push({
-            id: `${formId}::essay::${card.slot}`,
-            formId,
-            formTitle: title,
-            label: card.question,
-            reason: card.view.draft.refused,
-            verdict: "ESSAY",
-            key,
-          });
-        }
-      }
-    }
-    return items;
-  }, [state, runs, essays, fallbackKey]);
 
   const openCounts = useMemo(() => {
     const map: Record<string, number | undefined> = {};
@@ -331,22 +266,24 @@ export default function App(): JSX.Element {
   } else if (status === "down") {
     body = <ApiBanner onRetry={() => void load()} />;
   } else if (route.kind === "apply") {
-    body = <ApplyPage key={applyUrl} initialUrl={applyUrl} onToast={toast} />;
+    body = <ApplyPage key={`${applyUrl}#${epoch}`} initialUrl={applyUrl} onToast={toast} />;
   } else if (route.kind === "profile") {
-    body = <ProfilePage onToast={toast} onChanged={() => void refresh().catch(() => undefined)} />;
+    body = <ProfilePage key={epoch} onToast={toast} onChanged={() => void refresh().catch(() => undefined)} />;
   } else if (route.kind === "settings") {
-    body = <SettingsPage onToast={toast} />;
+    body = <SettingsPage key={epoch} onToast={toast} />;
   } else if (route.kind === "overview" && state) {
     body = (
       <Overview
         state={state}
-        needs={needs}
+        llmConfigured={llmConfigured}
         onUploaded={() => {
-          void refresh();
-          toast("The folder was re-read.");
+          void refresh().catch(() => undefined);
+          toast("Document added.");
         }}
+        onChanged={() => void refresh().catch(() => undefined)}
         onContextSaved={() => refresh()}
-        onAnswer={answer}
+        onPage={goPage}
+        onForm={goForm}
         onToast={toast}
       />
     );
@@ -362,8 +299,10 @@ export default function App(): JSX.Element {
         canUndo={changes > 0}
         onUndo={() => void undo()}
         essays={essays[activeForm.id] ?? []}
-        onEssayQuestion={(slot, q) => void askEssay(activeForm.id, slot, q, false)}
-        onEssayModel={(slot, q) => void askEssay(activeForm.id, slot, q, true)}
+        onEssay={(card, allowModel) =>
+          void askEssay(activeForm.id, card.slot, card.question || card.slot, allowModel, card.key)
+        }
+        hasModel={llmConfigured}
         answerFallbackKey={fallbackKey}
         onOpenInBrowser={() => {
           setApplyUrl(`/forms/${activeForm.id}.html`);
@@ -396,10 +335,7 @@ export default function App(): JSX.Element {
         activeFormId={route.kind === "form" ? route.formId : null}
         activePage={route.kind}
         onPage={goPage}
-        counters={
-          state ? { documents: state.counters.documents, facts: state.counters.facts, readable: state.counters.readable } : null
-        }
-        journal={state ? { head: state.journal.head, ok: state.journal.verified.ok, entries: state.journal.entries } : null}
+        counters={state ? { documents: state.counters.documents, answers: state.answers } : null}
         serverUp={status === "ready"}
         onOverview={goOverview}
         onForm={goForm}
@@ -409,7 +345,14 @@ export default function App(): JSX.Element {
           title={title}
           readAt={state?.readAt}
           busy={fillBusy}
-          onRefresh={() => void refresh().catch(() => undefined)}
+          onRefresh={() => {
+            if (status === "down") {
+              void load();
+              return;
+            }
+            setEpoch((n) => n + 1);
+            void refresh().catch(() => undefined);
+          }}
         />
         <main className="content">{body}</main>
       </div>
@@ -417,6 +360,10 @@ export default function App(): JSX.Element {
       <Toasts items={toasts} />
     </div>
   );
+}
+
+function formPath(id: string, months: number): string {
+  return `/api/form/${encodeURIComponent(id)}?months=${months}`;
 }
 
 type EssayStore = Record<string, EssayCardState[]>;

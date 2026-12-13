@@ -1,8 +1,9 @@
+import { plural } from "../lib/util";
 import { Icon, type IconName } from "./Icons";
 
 /**
- * The left rail. Brand, the overview, the forms, and one honest line at the
- * bottom about what the server knows. 232px fixed; a top bar under 900px.
+ * The left rail. Brand, the pages, the practice forms, and one line at the
+ * bottom about what is on this machine. 232px fixed; a top bar under 900px.
  */
 export function Sidebar(props: {
   forms: { id: string; title: string; kind: string; fields: number }[];
@@ -10,8 +11,7 @@ export function Sidebar(props: {
   activeFormId: string | null;
   activePage: string;
   onPage: (page: "apply" | "profile" | "settings") => void;
-  counters: { documents: number; facts: number; readable: number } | null;
-  journal: { head: string; ok: boolean; entries: number } | null;
+  counters: { documents: number; answers: number } | null;
   serverUp: boolean;
   onOverview: () => void;
   onForm: (id: string) => void;
@@ -28,7 +28,7 @@ export function Sidebar(props: {
         </div>
         <div>
           <div className="brand-name">Lazy Susan</div>
-          <div className="brand-sub">It fills what the folder can prove. It never guesses.</div>
+          <div className="brand-sub">Fills forms from your documents. Never guesses.</div>
         </div>
       </div>
 
@@ -36,6 +36,7 @@ export function Sidebar(props: {
         <button
           type="button"
           className={`nav-item${props.activePage === "overview" ? " active" : ""}`}
+          aria-current={props.activePage === "overview" ? "page" : undefined}
           onClick={props.onOverview}
         >
           {navIcon("box")}
@@ -52,6 +53,7 @@ export function Sidebar(props: {
             type="button"
             key={page}
             className={`nav-item${props.activePage === page ? " active" : ""}`}
+            aria-current={props.activePage === page ? "page" : undefined}
             onClick={() => props.onPage(page)}
           >
             {navIcon(icon)}
@@ -59,39 +61,36 @@ export function Sidebar(props: {
           </button>
         ))}
 
-        <div className="nav-section-title">Sample forms</div>
+        <div className="nav-section-title">Practice forms</div>
         {props.forms.map((f) => (
           <button
             type="button"
             key={f.id}
             className={`nav-item${props.activeFormId === f.id ? " active" : ""}`}
+            aria-current={props.activeFormId === f.id ? "page" : undefined}
             onClick={() => props.onForm(f.id)}
           >
             {navIcon("file")}
             <span className="nav-item-label">{f.title}</span>
             {props.openCounts[f.id] !== undefined && (props.openCounts[f.id] ?? 0) > 0 && (
-              <span className="nav-badge" title={`${props.openCounts[f.id]} fields need a person`}>
+              <span className="nav-badge" title={`${props.openCounts[f.id]} boxes need you`}>
                 {props.openCounts[f.id]}
               </span>
             )}
           </button>
         ))}
-        {props.forms.length === 0 && <div className="nav-item nav-item-empty">No forms on record</div>}
+        {props.forms.length === 0 && <div className="nav-item nav-item-empty">No practice forms</div>}
       </nav>
 
-      <div className="sidebar-foot" title={`journal head ${props.journal?.head ?? "—"}`}>
+      <div className="sidebar-foot">
         <span className={`dot${props.serverUp ? " dot-ok" : " dot-bad"}`} aria-hidden="true" />
         <span className="foot-text">
           {props.counters
-            ? `${props.counters.documents} files · ${props.counters.facts} facts`
-            : "loading the folder"}
+            ? `${plural(props.counters.documents, "document", "documents")} · ${plural(props.counters.answers, "answer", "answers")}`
+            : props.serverUp
+              ? "Loading…"
+              : "Not running"}
         </span>
-        {props.journal?.ok && (
-          <span className="foot-check" aria-label="journal verified">
-            ✓
-          </span>
-        )}
-        <span className="foot-hash">{props.journal?.head ? props.journal.head.slice(0, 8) : ""}</span>
       </div>
     </aside>
   );

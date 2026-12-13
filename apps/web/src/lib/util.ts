@@ -2,10 +2,6 @@ import type { Source, Verdict } from "./types";
 
 /** All presentation decisions around values/docs live here, so the components stay dumb. */
 
-export function shortHash(hash: string): string {
-  return hash.replace(/^sha256:/, "").slice(0, 8);
-}
-
 /** "13:05" from an ISO timestamp, in the viewer's own clock. */
 export function timeHHMM(iso: string): string {
   const d = new Date(iso);

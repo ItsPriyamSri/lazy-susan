@@ -72,7 +72,9 @@ function ModelCard(props: {
   const onKey = (value: string): void => {
     setApiKey(value);
     setResult(null);
-    const guess = detect(value);
+    // A key from a known vendor picks its provider, unless you chose an
+    // OpenAI-compatible endpoint: OpenRouter, Groq and others use sk- keys too.
+    const guess = provider === "openai-compatible" ? null : detect(value);
     if (guess && guess !== provider) {
       setProvider(guess);
       setModel("");
@@ -130,7 +132,7 @@ function ModelCard(props: {
             {props.providers.find((p) => p.id === saved.provider)?.label} · {saved.model} · {saved.keyPreview || "no key"}
           </span>
         ) : (
-          <span className="pill">not set: rules only</span>
+          <span className="pill">No key: fills from document labels only</span>
         )}
       </header>
 
@@ -265,7 +267,12 @@ function BrowserCard(props: { onToast: (text: string) => void }): JSX.Element {
           </span>
         </label>
         {s.mode === "cdp" && (
-          <input className="input mono settings-sub" value={s.endpoint ?? ""} onChange={(e) => setS({ ...s, endpoint: e.target.value })} />
+          <input
+            className="input mono settings-sub"
+            value={s.endpoint ?? ""}
+            onChange={(e) => setS({ ...s, endpoint: e.target.value })}
+            aria-label="Chrome debugging address"
+          />
         )}
       </div>
       <div className="context-actions">
@@ -275,6 +282,14 @@ function BrowserCard(props: { onToast: (text: string) => void }): JSX.Element {
         </button>
       </div>
       {error && <p className="field-error">{error}</p>}
+      <div className="settings-signin">
+        <h4 className="label-caps">Sign in to a site</h4>
+        <p className="settings-hint">
+          Lazy Susan never types a password. When a portal needs you signed in, sign in yourself in the window it
+          uses: turn on "Show the window" above, open the form from Fill a form, and sign in when the page asks. Its own
+          window keeps you signed in for next time; your everyday Chrome already is.
+        </p>
+      </div>
     </section>
   );
 }

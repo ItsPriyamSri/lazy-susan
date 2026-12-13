@@ -1,7 +1,7 @@
 import { Icon } from "./Icons";
 
 /**
- * The 48px top bar. It names where you are and when the folder was last read.
+ * The 48px top bar. It names where you are and reloads what the page shows.
  * Under 900px it becomes the whole navigation surface.
  */
 export function TopBar(props: {
@@ -14,17 +14,15 @@ export function TopBar(props: {
     <header className="topbar">
       <div className="topbar-title">{props.title}</div>
       <div className="topbar-right">
-        {props.readAt && (
-          <span className="topbar-meta">folder read at {timeOf(props.readAt)}</span>
-        )}
         <button
           type="button"
-          className="icon-btn"
+          className="btn btn-quiet topbar-refresh"
           onClick={props.onRefresh}
-          aria-label="Refresh from the brain"
-          title="Refresh"
+          disabled={props.busy}
+          title={props.readAt ? `Documents last read at ${timeOf(props.readAt)}` : undefined}
         >
           <Icon name="refresh" />
+          Refresh
         </button>
       </div>
     </header>
@@ -32,9 +30,5 @@ export function TopBar(props: {
 }
 
 function timeOf(iso: string): string {
-  return new Date(iso).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
+  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }

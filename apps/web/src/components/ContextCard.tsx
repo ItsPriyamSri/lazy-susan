@@ -21,7 +21,7 @@ export function ContextCard(props: {
   const [text, setText] = useState(props.initial);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [savedNote, setSavedNote] = useState<string | null>(null);
+  const [savedNote, setSavedNote] = useState<string | null>(props.savedAt ? `Saved at ${timeHHMM(props.savedAt)}` : null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -43,7 +43,7 @@ export function ContextCard(props: {
       await postJson("/api/context", { text: next });
       await props.onSave();
       setDirty(false);
-      setSavedNote(`Saved to context.md at ${timeHHMM(new Date().toISOString())}`);
+      setSavedNote(`Saved at ${timeHHMM(new Date().toISOString())}`);
       // Autosave is a background fact; only a deliberate click needs a toast.
       if (!quiet) props.onToast("Your paragraph is saved.");
     } catch (e) {

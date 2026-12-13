@@ -1,6 +1,6 @@
 import { Icon } from "./Icons";
 
-/** The three honest states, beside whatever else the panel shows. */
+/** Loading and server-down, beside whatever else the panel shows. */
 
 export function Skeleton(): JSX.Element {
   return (
@@ -22,9 +22,9 @@ export function ApiBanner(props: { onRetry: () => void }): JSX.Element {
     <div className="card banner" role="alert">
       <div className="banner-row">
         <span className="dot dot-bad" aria-hidden="true" />
-        <h3 className="section-title">The brain is not running</h3>
+        <h3 className="section-title">Can't reach Lazy Susan on this machine.</h3>
       </div>
-      <p className="banner-text">Nothing can be read, filled or proved until it is. From the repo root:</p>
+      <p className="banner-text">Start it with:</p>
       <code className="banner-code mono">pnpm start</code>
       <div>
         <button type="button" className="btn btn-primary" onClick={props.onRetry}>
@@ -33,27 +33,5 @@ export function ApiBanner(props: { onRetry: () => void }): JSX.Element {
         </button>
       </div>
     </div>
-  );
-}
-
-export function EmptyFolder(): JSX.Element {
-  return (
-    <div className="card empty">
-      <Icon name="box" size={20} />
-      <h3 className="section-title">An empty shoebox</h3>
-      <p className="muted empty-line">
-        Nothing is in the folder yet. Drop your first file above; the app will read it, say what it
-        found, and point at the page it found it on.
-      </p>
-    </div>
-  );
-}
-
-/** Server errors keep the server's own sentence; toasts confirm only. */
-export function ErrorLine(props: { message: string }): JSX.Element {
-  return (
-    <p className="field-error" role="alert">
-      {props.message}
-    </p>
   );
 }

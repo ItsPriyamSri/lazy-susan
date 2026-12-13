@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { EssayResponse } from "../lib/types";
+import { keyLabel } from "../lib/agent";
 import { Icon } from "./Icons";
 
 export interface EssayCardState {
@@ -7,7 +8,7 @@ export interface EssayCardState {
   slot: string;
   /** The question, as the server's own wording says it. */
   question: string;
-  /** The essay slot's key, when the server has named it (portal outcomes do). */
+  /** The essay slot's key, when the server has named it . */
   key?: string;
   /** The checked draft, when one exists. */
   view?: EssayResponse;
@@ -31,6 +32,8 @@ export function EssayCard(props: {
   /** The value on record for this question, if you have answered it. */
   saved?: string | undefined;
   answerKeyFallback: string;
+  /** A model key is set, so "Draft with your model" means something. */
+  hasModel: boolean;
   onModel: () => void;
   onDraft: () => void;
   onAnswer: AnswerFn;
@@ -39,6 +42,7 @@ export function EssayCard(props: {
   const savedWords = props.saved ? props.saved.trim().split(/\s+/).filter(Boolean).length : 0;
   const refused = r?.draft.refused !== undefined && !props.saved;
   const words = props.saved ? savedWords : (r?.draft.wordCount ?? 0);
+  const used = [...new Set((r?.draft.accepted ?? []).flatMap((sentence) => sentence.usedKeys))];
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -85,51 +89,51 @@ export function EssayCard(props: {
         </button>
       )}
 
-      {!props.saved && props.card.loading && <p className="essay-loading">Getting a draft you can check…</p>}
+      {!props.saved && props.card.loading && (
+        <p className="essay-loading">
+          {props.card.modelNote ? "Your model is drafting; this can take a minute…" : "Getting a draft you can check…"}
+        </p>
+      )}
 
       {!props.saved && props.card.view && !refused && (
         <>
-          <p className="essay-draft">
-            {props.card.view.draft.accepted.map((s, i) => (
-              <span key={`a${i}`} className="essay-sentence">
-                {s.text}{" "}
-                {s.usedKeys.length > 0 && (
-                  <span className="essay-keys">
-                    {s.usedKeys.map((k) => (
-                      <span key={k} className="chip-key mono">
-                        {k}
-                      </span>
-                    ))}
+          <p className="essay-draft">{props.card.view.draft.accepted.map((sentence) => sentence.text).join(" ")}</p>
+          {used.length > 0 && (
+            <div className="essay-facts">
+              <span className="label-caps">Facts used</span>
+              <span className="essay-keys">
+                {used.map((k) => (
+                  <span key={k} className="chip-key" title={k}>
+                    {keyLabel(k)}
                   </span>
-                )}
+                ))}
               </span>
-            ))}
-          </p>
+            </div>
+          )}
           {props.card.view.draft.struck.length > 0 && (
             <div className="essay-struck-box">
-              <span className="label-caps label-amber">struck — shown, not quietly deleted</span>
+              <span className="label-caps label-amber">Removed: not backed by your documents</span>
               <ul className="essay-sentences">
-                {props.card.view.draft.struck.map((s, i) => (
+                {props.card.view.draft.struck.map((sentence, i) => (
                   <li key={`s${i}`} className="essay-sentence essay-struck">
-                    {s.text}
-                    <span className="essay-why">{s.reason}</span>
+                    {sentence.text}
+                    <span className="essay-why">{sentence.reason}</span>
                   </li>
                 ))}
               </ul>
             </div>
           )}
           {props.card.view.source === "model" && props.card.view.ms !== undefined && (
-            <p className="essay-footnote">drafted by the local model in {Math.round(props.card.view.ms / 1000)}s, then checked</p>
+            <p className="essay-footnote">Drafted by your model in {Math.round(props.card.view.ms / 1000)}s, then checked against your documents.</p>
           )}
           {props.card.view.source === "templates" && (
-            <p className="essay-footnote">drafted from your folder's own sentences</p>
+            <p className="essay-footnote">Drafted from your documents.</p>
           )}
-          <button type="button" className="btn btn-quiet" onClick={props.onModel} disabled={props.card.loading}>
-            <Icon name="pen" />
-            Draft with the local model
-          </button>
-          {props.card.modelNote && props.card.loading && (
-            <span className="essay-warn">may take a minute on this machine</span>
+          {props.hasModel && (
+            <button type="button" className="btn btn-quiet" onClick={props.onModel} disabled={props.card.loading}>
+              <Icon name="pen" />
+              Draft with your model
+            </button>
           )}
         </>
       )}
@@ -155,12 +159,11 @@ export function EssayCard(props: {
             >
               {saving ? "Recording…" : "Save my answer"}
             </button>
-            <button type="button" className="btn btn-quiet" onClick={props.onModel} disabled={props.card.loading}>
-              <Icon name="pen" />
-              Draft with the local model
-            </button>
-            {props.card.modelNote && props.card.loading && (
-              <span className="essay-warn">may take a minute on this machine</span>
+            {props.hasModel && (
+              <button type="button" className="btn btn-quiet" onClick={props.onModel} disabled={props.card.loading}>
+                <Icon name="pen" />
+                Draft with your model
+              </button>
             )}
           </div>
           {error && <p className="field-error">{error}</p>}

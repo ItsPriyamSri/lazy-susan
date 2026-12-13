@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, getJson, postJson } from "../lib/api";
-import { keyLabel, type FieldReport, type PageReport, type RunView } from "../lib/agent";
+import { api, deleteJson, getJson, postJson } from "../lib/api";
+import { keyLabel, type FieldReport, type LlmResponse, type PageReport, type ProfileResponse, type RunView } from "../lib/agent";
 import { plural } from "../lib/util";
 import { Icon } from "./Icons";
 import { messageOf } from "./Proof";
@@ -32,29 +32,52 @@ export function ApplyPage(props: { initialUrl?: string; onToast: (text: string) 
   const [autoAdvance, setAutoAdvance] = useState(true);
   const [run, setRun] = useState<RunView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
   const [shot, setShot] = useState<string | null>(null);
+  const [ready, setReady] = useState<{ details: number; hasKey: boolean } | null>(null);
   const poll = useRef<number | null>(null);
+  // False once the page is gone, so no late answer sets state or polls again.
+  const alive = useRef(true);
+  const shotUrl = useRef<string | null>(null);
 
-  const refreshShot = useCallback(async (id: string) => {
-    try {
-      const res = await api(`/api/apply/${id}/screenshot`);
-      if (!res.ok) return;
-      const blob = await res.blob();
-      setShot((old) => {
-        if (old) URL.revokeObjectURL(old);
-        return URL.createObjectURL(blob);
-      });
-    } catch {
-      /* a missing picture is not an error worth showing */
-    }
+  /** Swaps the picture, and lets the old one's memory go. */
+  const replaceShot = useCallback((next: string | null) => {
+    if (shotUrl.current) URL.revokeObjectURL(shotUrl.current);
+    shotUrl.current = next;
+    setShot(next);
   }, []);
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      if (poll.current) window.clearTimeout(poll.current);
+      if (shotUrl.current) URL.revokeObjectURL(shotUrl.current);
+      shotUrl.current = null;
+    };
+  }, []);
+
+  const refreshShot = useCallback(
+    async (id: string) => {
+      try {
+        const res = await api(`/api/apply/${encodeURIComponent(id)}/screenshot`);
+        if (!res.ok || !alive.current) return;
+        const blob = await res.blob();
+        if (alive.current) replaceShot(URL.createObjectURL(blob));
+      } catch {
+        /* a missing picture is not an error worth showing */
+      }
+    },
+    [replaceShot],
+  );
 
   const follow = useCallback(
     (id: string) => {
       if (poll.current) window.clearTimeout(poll.current);
       const tick = async (): Promise<void> => {
         try {
-          const r = await getJson<RunView>(`/api/apply/${id}`);
+          const r = await getJson<RunView>(`/api/apply/${encodeURIComponent(id)}`);
+          if (!alive.current) return;
           setRun(r);
           if (r.busy) {
             poll.current = window.setTimeout(() => void tick(), 900);
@@ -62,7 +85,7 @@ export function ApplyPage(props: { initialUrl?: string; onToast: (text: string) 
             void refreshShot(id);
           }
         } catch (e) {
-          setError(messageOf(e));
+          if (alive.current) setError(messageOf(e));
         }
       };
       void tick();
@@ -70,31 +93,41 @@ export function ApplyPage(props: { initialUrl?: string; onToast: (text: string) 
     [refreshShot],
   );
 
-  // Pick up a run that is already open, e.g. after a reload.
+  // Pick up a run that is already open, e.g. after a reload, and say what the
+  // agent has to work with before you start one.
   useEffect(() => {
     getJson<{ runs: RunView[] }>("/api/apply")
       .then((r) => {
         const latest = r.runs[0];
-        if (latest) {
+        if (latest && alive.current) {
           setRun(latest);
           follow(latest.id);
         }
       })
       .catch(() => undefined);
-    return () => {
-      if (poll.current) window.clearTimeout(poll.current);
-    };
+    Promise.all([getJson<ProfileResponse>("/api/profile"), getJson<LlmResponse>("/api/llm")])
+      .then(([p, l]) => {
+        if (alive.current) setReady({ details: p.items.length, hasKey: l.settings.configured });
+      })
+      .catch(() => undefined);
   }, [follow]);
 
+  const busy = starting || Boolean(run?.busy);
+
   const start = async (): Promise<void> => {
+    if (busy || !url.trim()) return;
     setError(null);
+    setStarting(true);
     try {
       const r = await postJson<RunView>("/api/apply/start", { url, autoAdvance });
+      if (!alive.current) return;
       setRun(r);
-      setShot(null);
+      replaceShot(null);
       follow(r.id);
     } catch (e) {
-      setError(messageOf(e));
+      if (alive.current) setError(messageOf(e));
+    } finally {
+      if (alive.current) setStarting(false);
     }
   };
 
@@ -102,19 +135,22 @@ export function ApplyPage(props: { initialUrl?: string; onToast: (text: string) 
     if (!run) return;
     setError(null);
     try {
-      const r = await postJson<RunView>(`/api/apply/${run.id}/${path}`, body ?? {});
+      const r = await postJson<RunView>(`/api/apply/${encodeURIComponent(run.id)}/${path}`, body ?? {});
+      if (!alive.current) return;
       setRun(r);
       follow(run.id);
     } catch (e) {
-      setError(messageOf(e));
+      if (alive.current) setError(messageOf(e));
     }
   };
 
   const close = async (): Promise<void> => {
     if (!run) return;
-    await postJson(`/api/apply/${run.id}/close`, {}).catch(() => undefined);
+    if (poll.current) window.clearTimeout(poll.current);
+    await deleteJson(`/api/apply/${encodeURIComponent(run.id)}`).catch(() => undefined);
+    if (!alive.current) return;
     setRun(null);
-    setShot(null);
+    replaceShot(null);
     props.onToast("The browser is closed. Nothing was submitted.");
   };
 
@@ -138,21 +174,31 @@ export function ApplyPage(props: { initialUrl?: string; onToast: (text: string) 
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && url.trim()) void start();
+              if (e.key === "Enter") void start();
             }}
             placeholder="https://… the application or job form"
             aria-label="The form's address"
           />
-          <button type="button" className="btn btn-primary" disabled={!url.trim() || run?.busy} onClick={() => void start()}>
+          <button type="button" className="btn btn-primary" disabled={!url.trim() || busy} onClick={() => void start()}>
             <Icon name="play" />
-            Start
+            {starting ? "Opening…" : "Fill this form"}
           </button>
         </div>
         <label className="settings-sub">
           <input type="checkbox" checked={autoAdvance} onChange={(e) => setAutoAdvance(e.target.checked)} />
-          <span>Press Next by itself when a page is complete</span>
+          <span>Go to the next page by itself when this one is done</span>
         </label>
         {error && <p className="field-error">{error}</p>}
+        {!run && ready && (
+          <p className="settings-hint">
+            {ready.details > 0
+              ? `It can use ${plural(ready.details, "detail", "details")} from your profile.`
+              : "Your profile is empty, so it can only ask you. Add documents on the Overview first."}{" "}
+            {ready.hasKey
+              ? "A model key is set, so it can also match unusual questions and draft long answers."
+              : "No model key: it fills from document labels only."}
+          </p>
+        )}
       </section>
 
       {run && (
@@ -169,7 +215,7 @@ export function ApplyPage(props: { initialUrl?: string; onToast: (text: string) 
               </button>
               <button type="button" className="btn btn-quiet" onClick={() => void close()}>
                 <Icon name="close" />
-                Close
+                Close the browser
               </button>
             </div>
           </header>
@@ -224,7 +270,7 @@ function PageFields(props: { page: PageReport; busy: boolean; onAnswer: (fieldId
       ))}
       <ul className="profile-list">
         {shown.map((f) => (
-          <FieldLine key={f.id} field={f} busy={props.busy} onAnswer={props.onAnswer} />
+          <FieldLine key={f.id} field={f} pageTitle={p.title} busy={props.busy} onAnswer={props.onAnswer} />
         ))}
       </ul>
       {quiet.length > 0 && (
@@ -249,7 +295,12 @@ function PageFields(props: { page: PageReport; busy: boolean; onAnswer: (fieldId
   );
 }
 
-function FieldLine(props: { field: FieldReport; busy: boolean; onAnswer: (fieldId: string, value: string) => void }): JSX.Element {
+function FieldLine(props: {
+  field: FieldReport;
+  pageTitle: string;
+  busy: boolean;
+  onAnswer: (fieldId: string, value: string) => void;
+}): JSX.Element {
   const f = props.field;
   const [value, setValue] = useState(f.draft ?? f.suggestion ?? "");
   useEffect(() => setValue(f.draft ?? f.suggestion ?? ""), [f.draft, f.suggestion]);
@@ -266,7 +317,7 @@ function FieldLine(props: { field: FieldReport; busy: boolean; onAnswer: (fieldI
       <div className="profile-key">
         {f.label}
         {f.required && <span className="muted"> *</span>}
-        {f.section && <span className="profile-from"> · {f.section}</span>}
+        {f.section && f.section !== props.pageTitle && <span className="profile-from"> · {f.section}</span>}
       </div>
 
       {(f.status === "filled" || f.status === "already") && (

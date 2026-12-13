@@ -12,7 +12,7 @@
   --border-strong: #2d3036;
   --text: #f7f8f8;
   --muted: #8a8f98;
-  --faint: #62666d;
+  --faint: #7d828b;
   --accent: #5e6ad2;
   --accent-hover: #6c76dd;
   --ok: #4cb782;
@@ -54,6 +54,7 @@ body {
 h1,
 h2,
 h3,
+h4,
 p,
 ul,
 ol,
@@ -323,18 +324,6 @@ a:hover {
   text-overflow: ellipsis;
 }
 
-.foot-check {
-  color: var(--ok);
-  font-size: 11px;
-}
-
-.foot-hash {
-  margin-left: auto;
-  font-family: var(--mono);
-  font-size: 10.5px;
-  letter-spacing: 0.03em;
-}
-
 .dot {
   flex: none;
   width: 7px;
@@ -376,17 +365,6 @@ a:hover {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-.topbar-meta {
-  font-size: 12px;
-  color: var(--faint);
-}
-
-@media (max-width: 900px) {
-  .topbar-meta {
-    display: none;
-  }
 }
 
 /* -------------------------------- panels --------------------------------- */
@@ -442,38 +420,6 @@ a:hover {
   flex-wrap: wrap;
 }
 
-.stat {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 10px 14px;
-  min-width: 108px;
-}
-
-.stat-n {
-  font-size: 17px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.stat-label {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.stat-hint {
-  color: var(--faint);
-  font-size: 11px;
-}
-
-.stat-note {
-  font-size: 12.5px;
-  color: var(--faint);
-}
-
 /* -------------------------------- buttons -------------------------------- */
 
 .btn {
@@ -522,6 +468,11 @@ a:hover {
 
 .btn-quiet {
   background: transparent;
+}
+
+.btn-small {
+  padding: 5px 9px;
+  font-size: 12px;
 }
 .btn-quiet:hover:not(:disabled) {
   background: var(--hover);
@@ -757,16 +708,14 @@ select {
   max-width: 560px;
 }
 
-.field-candidates,
-.need-candidates {
+.field-candidates {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
 
-.field-compose,
-.need-compose {
+.field-compose {
   display: flex;
   gap: 8px;
   max-width: 560px;
@@ -775,11 +724,6 @@ select {
 .field-error {
   font-size: 12.5px;
   color: var(--red);
-}
-
-.field-candidates .label-caps,
-.need-candidates {
-  margin-top: 2px;
 }
 
 .field-candidates .label-caps {
@@ -922,7 +866,7 @@ select {
 
 .doc-main {
   display: grid;
-  grid-template-columns: 24px minmax(160px, 1.4fr) minmax(120px, 1.2fr) 90px 110px 40px 54px 78px auto;
+  grid-template-columns: 24px minmax(160px, 1.4fr) minmax(100px, 1fr) 90px 100px 40px 76px 44px auto;
   gap: 10px;
   align-items: center;
   font-size: 12.5px;
@@ -992,13 +936,21 @@ select {
 
 @media (max-width: 900px) {
   .doc-main {
-    grid-template-columns: 24px 1fr auto;
+    grid-template-columns: 24px 1fr auto auto;
   }
   .doc-title,
   .doc-issued,
-  .doc-kind {
+  .doc-kind,
+  .doc-num-extra {
     display: none;
   }
+}
+
+.doc-end {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
 }
 
 /* --------------------------------- proof --------------------------------- */
@@ -1089,6 +1041,18 @@ select {
   border-left: 3px solid var(--amber);
 }
 
+.needs-empty {
+  border-left-color: var(--border-strong);
+}
+
+.needs-empty .needs-title {
+  color: var(--muted);
+}
+
+.needs-empty .needs-head {
+  margin-bottom: 0;
+}
+
 .needs-head {
   display: flex;
   align-items: flex-start;
@@ -1138,15 +1102,23 @@ select {
   font-weight: 600;
 }
 
-.need-form {
-  font-size: 11px;
-  color: var(--faint);
-}
-
 .need-reason {
   font-size: 12.5px;
   color: var(--muted);
   max-width: 620px;
+}
+
+.need-row-link {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.need-row-link .need-text {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
 }
 
 /* -------------------------------- context -------------------------------- */
@@ -1326,12 +1298,6 @@ select {
   min-height: 88px;
 }
 
-.essay-ask {
-  display: flex;
-  gap: 8px;
-  max-width: 640px;
-}
-
 /* ------------------------------ browser cta ------------------------------ */
 
 .browser-cta {
@@ -1386,6 +1352,10 @@ select {
   inset: 0;
   background: rgba(0, 0, 0, 0.45);
   z-index: 40;
+}
+
+.drawer:focus {
+  outline: none;
 }
 
 .drawer {
@@ -1626,6 +1596,14 @@ select {
   flex: none;
 }
 
+.toast-error {
+  border-color: rgba(235, 87, 87, 0.45);
+}
+
+.toast-error svg {
+  color: var(--red);
+}
+
 @keyframes toast-in {
   from {
     opacity: 0;
@@ -1842,6 +1820,12 @@ select {
 .apply-field {
   border-left: 2px solid transparent;
   padding-left: 10px;
+  /* The column is narrow beside the picture: the source goes under the value. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+}
+
+.apply-field > .profile-from {
+  grid-column: 2;
 }
 
 .apply-ok {
@@ -1899,4 +1883,138 @@ select {
   .profile-row {
     grid-template-columns: 1fr;
   }
+  .apply-field > .profile-from {
+    grid-column: auto;
+  }
+}
+
+/* ------------------------------- checklist ------------------------------- */
+
+.checklist-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.checklist-count {
+  font-size: 12px;
+}
+
+.checklist-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.checklist-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 2px;
+  border-top: 1px solid var(--border);
+}
+
+.checklist-step:first-child {
+  border-top: 0;
+}
+
+.checklist-mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.checklist-done .checklist-mark {
+  border-color: transparent;
+  background: rgba(76, 183, 130, 0.16);
+  color: var(--ok);
+}
+
+.checklist-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.checklist-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.checklist-title .field-optional {
+  display: inline;
+  margin-left: 8px;
+  font-weight: 400;
+}
+
+.checklist-done .checklist-title {
+  color: var(--muted);
+}
+
+.checklist-detail {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---------------------------- practice forms ----------------------------- */
+
+.practice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 2px;
+}
+
+.practice-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+/* --------------------------------- misc ---------------------------------- */
+
+.essay-facts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 4px;
+}
+
+.essay-facts .essay-keys {
+  flex-wrap: wrap;
+}
+
+.settings-signin {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }

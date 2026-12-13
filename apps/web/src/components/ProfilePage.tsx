@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { getJson, postJson } from "../lib/api";
+import { deleteJson, getJson, postJson } from "../lib/api";
 import { keyLabel, type ProfileResponse, type SavedAnswer, type Unconfirmed } from "../lib/agent";
 import { plural } from "../lib/util";
 import { Icon } from "./Icons";
@@ -179,7 +179,7 @@ function AnswerBank(props: { answers: SavedAnswer[]; onChange: () => Promise<voi
 
   const remove = async (q: string): Promise<void> => {
     try {
-      await postJson("/api/answers/delete", { question: q });
+      await deleteJson(`/api/answers?question=${encodeURIComponent(q)}`);
       await props.onChange();
     } catch (e) {
       props.onError(messageOf(e));
