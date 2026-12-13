@@ -6,3 +6,10 @@ node_modules
 .github
 screenshots
 *.log
+# Never bake personal data or secrets into the image.
+.env
+.env.*
+.lazy-susan
+**/.lazy-susan
+apps/brain/out
+packages/corpus/pages

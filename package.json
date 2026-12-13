@@ -2,7 +2,7 @@
   "name": "lazy-susan",
   "private": true,
   "version": "0.1.0",
-  "description": "Point it at the folder. It fills what the folder can prove, and refuses the rest.",
+  "description": "Fills forms from your documents in a real browser, and never guesses.",
   "license": "MIT",
   "packageManager": "pnpm@10.33.0",
   "scripts": {
@@ -10,10 +10,10 @@
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck",
     "dev": "pnpm --filter @lazy-susan/web dev",
-    "start": "pnpm --filter @lazy-susan/brain start",
+    "start": "pnpm build && pnpm --filter @lazy-susan/brain start",
     "corpus": "python3 packages/corpus/tools/make_docs.py && python3 packages/corpus/tools/make_office_docs.py",
     "read": "pnpm --filter @lazy-susan/reader read",
-    "night": "pnpm corpus && pnpm read"
+    "fixtures": "pnpm corpus && pnpm read"
   },
   "devDependencies": {
     "typescript": "^5.6.3",

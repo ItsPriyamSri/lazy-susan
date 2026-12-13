@@ -8,3 +8,6 @@ dist/
 apps/web/public/run.json
 apps/brain/out/
 *.tsbuildinfo
+# Page pictures are a cache, rebuilt on demand.
+packages/corpus/pages/
+.lazy-susan/

@@ -3,8 +3,10 @@
 # with vision.
 #
 # A container listens on the network, so it needs a token:
-#   docker run -p 4757:4757 -e LS_TOKEN=$(openssl rand -hex 24) -v ls-data:/app/apps/brain/out lazy-susan
-# then open http://localhost:4757/?token=<that token> once.
+#   docker run -p 4757:4757 -e LS_TOKEN=$(openssl rand -hex 24) -v ls-data:/data lazy-susan
+# then open http://localhost:4757/?token=<that token> once. Your documents,
+# answers and key live in the /data volume. Add -e LS_DEMO=1 to start with the
+# sample documents instead of your own.
 
 FROM node:22-slim
 
@@ -35,11 +37,12 @@ RUN pnpm install --frozen-lockfile --prod=false \
 # Bind every interface inside the container; the server refuses to start this
 # way unless LS_TOKEN is set.
 ENV PORT=4757 \
-    HOST=0.0.0.0
+    HOST=0.0.0.0 \
+    LS_HOME=/data
 EXPOSE 4757
 
 # Run as the image's unprivileged user, not root.
-RUN mkdir -p /app/apps/brain/out && chown -R node:node /app/apps/brain/out /app/packages/corpus
+RUN mkdir -p /data && chown node:node /data && chmod 700 /data
 USER node
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
