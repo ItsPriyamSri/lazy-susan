@@ -1,6 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { OUT } from "./state.js";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { writePrivate } from "./paths.js";
 
 /**
  * The paragraph a person writes about themselves.
@@ -11,26 +10,20 @@ import { OUT } from "./state.js";
  * and it is why the answer still reads like the person rather than a resume.
  */
 
-/** Resolved lazily: `OUT` lives in a module that imports this one. */
-export function contextFile(): string {
-  return process.env.CONTEXT_PATH ?? join(OUT, "context.md");
-}
-
 export interface ContextRead {
   text: string;
   savedAt?: string;
   found: boolean;
 }
 
-export function readContext(path = contextFile()): ContextRead {
+export function readContext(path: string): ContextRead {
   if (!existsSync(path)) return { text: "", found: false };
   const text = readFileSync(path, "utf8");
   return { text, savedAt: statSync(path).mtime.toISOString(), found: true };
 }
 
-export function writeContext(text: string, path = contextFile()): ContextRead {
-  mkdirSync(dirname(path), { recursive: true });
+export function writeContext(text: string, path: string): ContextRead {
   const trimmed = text.trim();
-  writeFileSync(path, trimmed ? `${trimmed}\n` : "", "utf8");
+  writePrivate(path, trimmed ? `${trimmed}\n` : "");
   return readContext(path);
 }

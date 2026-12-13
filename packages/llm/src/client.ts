@@ -49,10 +49,19 @@ export function createLlm(settings: LlmSettings, fetchImpl: typeof fetch = fetch
   return resolved.provider === "anthropic" ? anthropicLlm(resolved) : openAiCompatibleLlm(resolved, fetchImpl);
 }
 
+/** How long one model call may take before it counts as failed. */
+export const TIMEOUT_MS = 120_000;
+
 /* ------------------------------------------------------------------ Claude */
 
 function anthropicLlm(cfg: Resolved): Llm {
-  const client = new Anthropic({ apiKey: cfg.apiKey, ...(cfg.baseUrl ? { baseURL: cfg.baseUrl } : {}) });
+  const client = new Anthropic({
+    apiKey: cfg.apiKey,
+    ...(cfg.baseUrl ? { baseURL: cfg.baseUrl } : {}),
+    // A hung request must not leave a form run stuck on "working".
+    timeout: TIMEOUT_MS,
+    maxRetries: 1,
+  });
 
   return {
     provider: "anthropic",
@@ -94,6 +103,7 @@ function toLlmError(error: unknown): LlmError {
   if (error instanceof Anthropic.PermissionDeniedError) return new LlmError("this key cannot use that model", 403);
   if (error instanceof Anthropic.NotFoundError) return new LlmError("Claude does not know that model name", 404);
   if (error instanceof Anthropic.RateLimitError) return new LlmError("Claude says slow down (rate limit)", 429);
+  if (error instanceof Anthropic.APIConnectionTimeoutError) return new LlmError(`Claude did not answer within ${TIMEOUT_MS / 1000} seconds`);
   if (error instanceof Anthropic.APIConnectionError) return new LlmError("could not reach Claude");
   if (error instanceof Anthropic.OverloadedError) return new LlmError("Claude is overloaded right now; try again shortly", 529);
   if (error instanceof Anthropic.APIError) return new LlmError(`Claude returned ${error.status ?? "an error"}: ${error.message}`, error.status);
@@ -116,8 +126,12 @@ function openAiCompatibleLlm(cfg: Resolved, fetchImpl: typeof fetch): Llm {
           ...(cfg.apiKey ? { authorization: `Bearer ${cfg.apiKey}` } : {}),
         },
         body: JSON.stringify(body),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch (error) {
+      if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
+        throw new LlmError(`${cfg.baseUrl} did not answer within ${TIMEOUT_MS / 1000} seconds`);
+      }
       throw new LlmError(`could not reach ${cfg.baseUrl}: ${error instanceof Error ? error.message : error}`);
     }
     const text = await res.text();

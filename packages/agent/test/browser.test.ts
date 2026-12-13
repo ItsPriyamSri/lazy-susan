@@ -190,6 +190,10 @@ describe.skipIf(!CHROME)("the agent on a real page", () => {
   it("says what the page complained about when Next does not move on", async () => {
     const page = await newPage();
     const agent = await FormAgent.start({ url: `${base}/refuse.html`, profile, memory: new Memory(), browser: { kind: "page", page } });
+    // Nothing was filled, so the agent waits instead of pressing Continue by itself.
+    expect(agent.state.status).toBe("needs-you");
+    expect(agent.state.message).toContain("Nothing on this page was mine to fill");
+    await agent.continue();
     expect(agent.state.status).toBe("needs-you");
     expect(agent.state.message).toContain('I pressed "Continue" but the page did not move on. It says: Nickname is required.');
     expect(agent.state.pages[0]!.errors).toEqual(["Nickname is required."]);

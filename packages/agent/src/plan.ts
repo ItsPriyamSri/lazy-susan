@@ -59,6 +59,9 @@ const UPLOAD_HINTS: [RegExp, string[]][] = [
   [/reference|recommendation/i, ["reference"]],
 ];
 
+/** Documents that are never sent to a site without you attaching them yourself. */
+const PERSONAL_UPLOADS = new Set(["identity", "address_proof", "income_proof"]);
+
 function uploadFor(field: Field, uploads: Upload[]): Upload | undefined {
   const text = `${field.label} ${field.hint ?? ""}`;
   for (const [re, kinds] of UPLOAD_HINTS) {
@@ -149,7 +152,13 @@ export async function planPage(input: PlanInput): Promise<Plan> {
 
     if (field.kind === "file") {
       const up = uploadFor(field, uploads);
-      if (up) decisions.push({ fieldId: field.id, action: "fill", value: up.path, key: `documents.${up.kind}`, via: "documents", reason: `Your ${up.title ?? up.file}.` });
+      if (up && PERSONAL_UPLOADS.has(up.kind))
+        decisions.push({
+          fieldId: field.id,
+          action: "stop",
+          reason: `Your ${up.title ?? up.file} fits this. ID, address and income documents are yours to attach: pick the file on the page.`,
+        });
+      else if (up) decisions.push({ fieldId: field.id, action: "fill", value: up.path, key: `documents.${up.kind}`, via: "documents", reason: `Your ${up.title ?? up.file}.` });
       else
         decisions.push({
           fieldId: field.id,

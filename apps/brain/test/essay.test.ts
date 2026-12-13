@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { CORPUS, pathsFor, seedDemo } from "../src/paths.js";
 import { essayFor, loadState } from "../src/state.js";
 
 describe("the long answer", () => {
-  const state = loadState();
+  const paths = pathsFor(mkdtempSync(join(tmpdir(), "ls-essay-")), CORPUS);
+  seedDemo(paths);
+  const state = loadState(paths);
   const question = "Why do you want this scholarship?";
 
   it("writes from templates when there is no key", async () => {

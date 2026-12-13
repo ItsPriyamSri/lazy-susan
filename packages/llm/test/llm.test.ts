@@ -215,3 +215,11 @@ describe("Claude, through the official SDK", () => {
     await expect(llm.json({ name: "p", system: "s", prompt: "p", schema })).rejects.toThrow(/rejected the API key/);
   });
 });
+
+describe("keys over plain http", () => {
+  it("only sends a key over http to this machine", async () => {
+    const { resolveSettings } = await import("../src/index.js");
+    expect(() => resolveSettings({ provider: "openai-compatible", baseUrl: "http://example.com/v1", apiKey: "sk-1", model: "m" })).toThrow(/https/);
+    expect(resolveSettings({ provider: "openai-compatible", baseUrl: "http://localhost:11434/v1", apiKey: "sk-1", model: "m" }).baseUrl).toContain("localhost");
+  });
+});

@@ -1,8 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { isKnownKey } from "@lazy-susan/core";
 import type { Fact } from "@lazy-susan/core";
-import { OUT } from "./state.js";
 
 /**
  * The part of you that is not in a document.
@@ -16,18 +14,13 @@ import { OUT } from "./state.js";
  * ignored with a warning rather than smuggled into a form.
  */
 
-/** Resolved lazily: `OUT` lives in a module that imports this one. */
-export function profileFile(): string {
-  return process.env.PROFILE_PATH ?? join(OUT, "profile.json");
-}
-
 export interface ProfileLoad {
   facts: Fact[];
   ignored: string[];
   found: boolean;
 }
 
-export function loadProfile(path = profileFile(), at = new Date().toISOString()): ProfileLoad {
+export function loadProfile(path: string, at = new Date().toISOString()): ProfileLoad {
   if (!existsSync(path)) return { facts: [], ignored: [], found: false };
 
   let raw: unknown;

@@ -85,8 +85,23 @@ export function resolveSettings(settings: LlmSettings): Resolved {
   if (provider === "openai-compatible" && !baseUrl) throw new SettingsError("an OpenAI-compatible endpoint needs a base URL");
   if (!model) throw new SettingsError("say which model to use");
   if (baseUrl && !/^https?:\/\//.test(baseUrl)) throw new SettingsError("the base URL must start with http:// or https://");
+  // A key sent over plain http can be read by anyone on the way; allow it only
+  // for a model running on this machine (Ollama, LM Studio).
+  if (baseUrl && baseUrl.startsWith("http://") && apiKey && !isLocalUrl(baseUrl)) {
+    throw new SettingsError("use an https:// base URL; plain http:// is only for a model on this machine");
+  }
 
   return { provider, apiKey, model, ...(baseUrl ? { baseUrl } : {}) };
+}
+
+/** True for http(s)://localhost, 127.x.x.x or [::1], where a key never leaves the machine. */
+export function isLocalUrl(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return host === "localhost" || host === "[::1]" || host === "::1" || /^127(\.\d{1,3}){3}$/.test(host);
+  } catch {
+    return false;
+  }
 }
 
 /** What the interface may show: never the key itself. */

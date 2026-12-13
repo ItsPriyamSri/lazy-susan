@@ -1,9 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { CORPUS } from "./state.js";
-
-const CACHE = join(CORPUS, "pages");
+import type { Paths } from "./paths.js";
 
 /**
  * Renders a page to a PNG so the interface can draw a box on it.
@@ -11,14 +9,18 @@ const CACHE = join(CORPUS, "pages");
  * The box is the whole argument of the project: here is the rectangle the value
  * came from. A picture of the page makes that checkable by eye.
  */
-export function pagePng(file: string, page: number): string {
-  mkdirSync(CACHE, { recursive: true });
+export function pagePng(paths: Paths, file: string, page: number): string {
+  mkdirSync(paths.pages, { recursive: true, mode: 0o700 });
   const safe = file.replace(/[^\w.-]/g, "_");
-  const prefix = join(CACHE, `${safe.replace(/\.pdf$/i, "")}-p${page}`);
+  const prefix = join(paths.pages, `${safe.replace(/\.pdf$/i, "")}-p${page}`);
   const out = `${prefix}.png`;
 
   if (!existsSync(out)) {
-    execFileSync("pdftoppm", ["-png", "-r", "120", "-f", String(page), "-l", String(page), "-singlefile", join(CORPUS, "docs", file), prefix]);
+    execFileSync(
+      "pdftoppm",
+      ["-png", "-r", "120", "-f", String(page), "-l", String(page), "-singlefile", join(paths.docs, file), prefix],
+      { timeout: 30_000 },
+    );
   }
   return out;
 }

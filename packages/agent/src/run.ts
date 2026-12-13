@@ -19,7 +19,8 @@ export type BrowserChoice =
 
 export interface AgentOptions {
   url: string;
-  profile: ProfileItem[];
+  /** Read again for every page, so a value you confirm mid-run is used on the next one. */
+  profile: ProfileItem[] | (() => ProfileItem[]);
   uploads?: Upload[];
   memory: Memory;
   llm?: Llm;
@@ -104,7 +105,12 @@ export class FormAgent {
     };
   }
 
-  static async start(opts: AgentOptions): Promise<FormAgent> {
+  /**
+   * Opens the browser on the page and stops there. A failure is kept in the
+   * agent's state rather than thrown, so the caller always gets something it
+   * can close.
+   */
+  static async open(opts: AgentOptions): Promise<FormAgent> {
     const agent = new FormAgent(opts);
     try {
       const { page, close } = await openBrowser(opts.browser);
@@ -112,10 +118,16 @@ export class FormAgent {
       agent.closeBrowser = close;
       await page.goto(opts.url, { waitUntil: "domcontentloaded", timeout: 60_000 });
       await settle(page);
-      await agent.run();
     } catch (err) {
       agent.fail(err);
     }
+    return agent;
+  }
+
+  /** Opens the page and fills it in one go. */
+  static async start(opts: AgentOptions): Promise<FormAgent> {
+    const agent = await FormAgent.open(opts);
+    if (agent.state.status !== "error") await agent.run();
     return agent;
   }
 
@@ -149,8 +161,12 @@ export class FormAgent {
     return this.state;
   }
 
+  /** Set by `continue`: you looked at the page, so Next may be pressed once. */
+  private advanceOnce = false;
+
   /** You did your part on the page (or answered in the app); carry on from here. */
   async continue(): Promise<RunState> {
+    this.advanceOnce = true;
     return this.run();
   }
 
@@ -211,7 +227,7 @@ export class FormAgent {
       const plan = await planPage({
         snap: { ...snap, fields: fresh },
         host: this.host,
-        profile: this.opts.profile,
+        profile: typeof this.opts.profile === "function" ? this.opts.profile() : this.opts.profile,
         uploads: this.opts.uploads,
         memory: this.opts.memory,
         llm: this.opts.llm,
@@ -341,6 +357,19 @@ export class FormAgent {
     }
 
     const next = this.lastSnap?.buttons.find((b) => b.role === "next");
+    // Next is pressed by itself only on a page the agent actually filled and
+    // where nothing is yours. A page with nothing to fill is often a review
+    // page whose "Continue" is the real submit, so it waits for you.
+    const anyYours = report.fields.some((f) => f.status === "your-turn");
+    const mayAdvance = this.advanceOnce || (filled > 0 && !anyYours);
+    this.advanceOnce = false;
+    if (next && (this.opts.autoAdvance ?? true) && !mayAdvance) {
+      this.state.status = "needs-you";
+      this.state.message = filled
+        ? `I filled ${filled}${where}. Check the page; press Continue here and I will press "${next.text}".`
+        : `Nothing on this page${where} was mine to fill. If it is a review page, check it; press Continue here and I will press "${next.text}".`;
+      return false;
+    }
     if (next && (this.opts.autoAdvance ?? true)) {
       const before = fingerprint(this.lastSnap!);
       const frame = this.page.frames()[next.frame];

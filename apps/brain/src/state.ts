@@ -1,6 +1,5 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import {
   DEFAULT_RULES,
   Index,
@@ -9,16 +8,12 @@ import {
   attributeFacts,
   composeDraft,
   needsYou,
-  planFill,
   runForm,
 } from "@lazy-susan/core";
 import type { EssayDraft, Fact, FormSpec, RuleSet, RunResult } from "@lazy-susan/core";
 import { loadProfile } from "./profile.js";
 import { readContext } from "./context.js";
-
-const HERE = dirname(fileURLToPath(import.meta.url));
-export const CORPUS = resolve(HERE, "../../../packages/corpus");
-export const OUT = resolve(HERE, "../out");
+import type { Paths } from "./paths.js";
 
 export interface DocEntry {
   file: string;
@@ -48,9 +43,14 @@ function readJson<T>(path: string): T {
   return JSON.parse(readFileSync(path, "utf8")) as T;
 }
 
-export function loadState(): AppState {
-  const extractionsDir = join(CORPUS, "extractions");
-  const files = readdirSync(extractionsDir)
+/**
+ * Builds the state from what is on disk: every document's extraction, your
+ * profile file and your paragraph. Your answers are replayed on top by the
+ * caller, from the journal file.
+ */
+export function loadState(paths: Paths): AppState {
+  const extractionsDir = paths.extractions;
+  const files = (existsSync(extractionsDir) ? readdirSync(extractionsDir) : [])
     .filter((f) => f.endsWith(".json") && !f.startsWith("_"))
     .sort();
 
@@ -117,7 +117,7 @@ export function loadState(): AppState {
 
   // Your own details, read once. Attested, so they stay amber and stay weaker
   // than anything a document proves.
-  const profile = loadProfile(undefined, readAt);
+  const profile = loadProfile(paths.profile, readAt);
   for (const fact of profile.facts) {
     journal.append({ op: "attest", label: `profile ${fact.key}`, fact }, readAt);
   }
@@ -127,7 +127,7 @@ export function loadState(): AppState {
 
   // The paragraph about you. One attested fact, because it is your word, and
   // because the essay checker needs something to trace a sentence to.
-  const context = readContext();
+  const context = readContext(paths.context);
   if (context.text.trim()) {
     journal.append(
       {
@@ -143,8 +143,8 @@ export function loadState(): AppState {
     );
   }
 
-  const formsDir = join(CORPUS, "forms");
-  const forms = readdirSync(formsDir)
+  const formsDir = paths.forms;
+  const forms = (existsSync(formsDir) ? readdirSync(formsDir) : [])
     .filter((f) => f.endsWith(".json"))
     .sort()
     .map((f) => readJson<FormSpec>(join(formsDir, f)));
@@ -261,8 +261,4 @@ export async function essayFor(
   }
   const sentences = attributeFacts(text, facts);
   return { draft: annotateEssay(question, sentences, state.index, maxWords), source, ms, question };
-}
-
-export function planFor(state: AppState, formId: string, rules: RuleSet) {
-  return planFill(runOf(state, formId, rules));
 }

@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { PROVIDERS, maskKey } from "./settings.js";
 import type { LlmSettings, Provider } from "./settings.js";
@@ -25,10 +25,11 @@ export function loadSettings(path: string): LlmSettings | null {
 }
 
 export function saveSettings(path: string, settings: LlmSettings): void {
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, JSON.stringify(settings, null, 2), { mode: 0o600 });
-  // writeFileSync keeps an existing file's mode; make sure it is private.
-  chmodSync(path, 0o600);
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  // Whole or not at all, and private from the first byte.
+  const tmp = `${path}.${process.pid}.tmp`;
+  writeFileSync(tmp, JSON.stringify(settings, null, 2), { mode: 0o600 });
+  renameSync(tmp, path);
 }
 
 export interface PublicSettings {

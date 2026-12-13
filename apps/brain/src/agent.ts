@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -20,6 +20,7 @@ import type { SmartRead, Unconfirmed } from "@lazy-susan/profile";
 import { FormAgent, Memory } from "@lazy-susan/agent";
 import type { BrowserChoice, ProfileItem, RunState, Upload } from "@lazy-susan/agent";
 import type { Drafter } from "./state.js";
+import { writeJsonPrivate } from "./paths.js";
 
 /**
  * The parts of the app that talk to the person's own model and drive a real
@@ -50,6 +51,9 @@ interface BrowserSettings {
 interface Run {
   id: string;
   agent?: FormAgent;
+  /** Settles once the browser is open (or failed to open). */
+  opening?: Promise<FormAgent>;
+  closed?: boolean;
   state: RunState;
   busy: boolean;
   startedAt: string;
@@ -65,12 +69,6 @@ function readJsonFile<T>(path: string, fallback: T): T {
   } catch {
     return fallback;
   }
-}
-
-function writeJsonFile(path: string, value: unknown): void {
-  const tmp = `${path}.tmp`;
-  writeFileSync(tmp, JSON.stringify(value, null, 2), { mode: 0o600 });
-  renameSync(tmp, path);
 }
 
 function defaultHeadless(): boolean {
@@ -151,12 +149,18 @@ export class AgentServices {
       saved?.provider;
     if (!provider) throw new SettingsError("pick a provider, or paste a key it can be told from");
 
-    const apiKey = typedKey || (saved?.provider === provider ? saved.apiKey : "");
-    const next: LlmSettings = { provider: provider as Provider, apiKey };
     const model = typeof body.model === "string" ? body.model.trim() : "";
     const baseUrl = typeof body.baseUrl === "string" ? body.baseUrl.trim() : "";
-    if (model) next.model = model;
-    if (baseUrl) next.baseUrl = baseUrl;
+    const draft: LlmSettings = { provider: provider as Provider, apiKey: "", ...(model ? { model } : {}), ...(baseUrl ? { baseUrl } : {}) };
+
+    // The saved key goes only where it went before: same provider, same address.
+    let apiKey = typedKey;
+    if (!apiKey && saved?.provider === provider) {
+      const where = (x: LlmSettings) => (x.baseUrl ?? "").trim().replace(/\/+$/, "") || PROVIDERS[x.provider].baseUrl || "";
+      if (where(saved) === where(draft)) apiKey = saved.apiKey;
+      else if (saved.apiKey) throw new SettingsError("paste the key again: it is never sent to a different address than the one it was saved for");
+    }
+    const next: LlmSettings = { ...draft, apiKey };
     resolveSettings(next);
     return next;
   }
@@ -166,7 +170,7 @@ export class AgentServices {
   }
 
   forgetSettings(): void {
-    if (existsSync(this.llmFile)) writeFileSync(this.llmFile, "", { mode: 0o600 });
+    rmSync(this.llmFile, { force: true });
   }
 
   browser(): BrowserSettings {
@@ -189,7 +193,7 @@ export class AgentServices {
       ...(mode === "cdp" ? { endpoint } : {}),
       headless: typeof body.headless === "boolean" ? body.headless : defaultHeadless(),
     };
-    writeJsonFile(this.browserFile, next);
+    writeJsonPrivate(this.browserFile, next);
     return next;
   }
 
@@ -200,7 +204,7 @@ export class AgentServices {
   }
 
   private setUnconfirmed(list: Unconfirmed[]): void {
-    writeJsonFile(this.unconfirmedFile, list);
+    writeJsonPrivate(this.unconfirmedFile, list);
   }
 
   /** Reads one file with the rules and, when a key is set, the person's model. */
@@ -211,6 +215,13 @@ export class AgentServices {
     const others = this.unconfirmed().filter((u) => u.file !== file);
     this.setUnconfirmed([...others, ...result.unconfirmed]);
     return result;
+  }
+
+  /** Forgets what a removed document left to check. */
+  dropUnconfirmedFile(file: string): void {
+    const list = this.unconfirmed();
+    const rest = list.filter((u) => u.file !== file);
+    if (rest.length !== list.length) this.setUnconfirmed(rest);
   }
 
   /** Removes one value from the check list, after it was confirmed or waved off. */
@@ -280,13 +291,16 @@ export class AgentServices {
     const browser = this.browser();
 
     // One Chrome profile can be open by one browser at a time, so a new run in
-    // the app's own Chrome closes the previous one first.
+    // the app's own Chrome closes the previous one first, but never one that
+    // is still in the middle of something.
     if (browser.mode === "launch") {
-      for (const run of this.open.values()) {
-        if (run.agent) await run.agent.close();
-        run.agent = undefined;
+      if (this.runs().some((r) => r.busy && !r.closed)) {
+        throw new Busy("another form is still being filled; wait for it to stop or close it first");
+      }
+      for (const run of [...this.open.values()]) {
+        await this.shut(run);
         if (run.state.status === "working") run.state.status = "error";
-        run.state.message = run.state.message.startsWith("Closed") ? run.state.message : "Closed when a new form was opened.";
+        if (!run.state.message.startsWith("Closed")) run.state.message = "Closed when a new form was opened.";
       }
     }
 
@@ -305,21 +319,30 @@ export class AgentServices {
     this.open.set(id, run);
 
     const { llm } = this.llm();
-    void FormAgent.start({
+    run.opening = FormAgent.open({
       url,
-      profile: this.profile().items,
+      profile: () => this.profile().items,
       uploads: this.uploads(),
       memory: this.memory,
       llm,
       browser: choice,
       autoAdvance,
       onUpdate: (s) => {
-        run.state = { ...s, id };
+        if (!run.closed) run.state = { ...s, id };
       },
-    })
-      .then((agent) => {
+    });
+
+    void run.opening
+      .then(async (agent) => {
+        if (run.closed) {
+          await agent.close();
+          return;
+        }
         run.agent = agent;
-        run.state = { ...structuredClone(agent.state), id };
+        // Opened (or failed to open): either way the run now has its browser,
+        // so a screenshot or a close works while the first page is filled.
+        const s = agent.state.status === "error" ? agent.state : await agent.run();
+        if (!run.closed) run.state = { ...structuredClone(s), id };
       })
       .catch((err: Error) => {
         run.state = { ...run.state, status: "error", message: `Could not open the page: ${err.message.split("\n")[0]}` };
@@ -329,6 +352,14 @@ export class AgentServices {
       });
 
     return run;
+  }
+
+  /** Closes a run's browser, waiting for it to finish opening if need be. */
+  private async shut(run: Run): Promise<void> {
+    run.closed = true;
+    if (run.agent) await run.agent.close();
+    else if (run.opening) await run.opening.then((a) => a.close()).catch(() => undefined);
+    run.agent = undefined;
   }
 
   /** Runs one step on a run in the background; refuses while another is going. */
@@ -356,8 +387,8 @@ export class AgentServices {
   async close(id: string): Promise<boolean> {
     const run = this.open.get(id);
     if (!run) return false;
-    await run.agent?.close();
     this.open.delete(id);
+    await this.shut(run);
     return true;
   }
 
@@ -522,10 +553,7 @@ export function agentRoutes(
     return c.json({ answer: services.memory.saveAnswer(q, a) });
   });
 
-  api.post("/answers/delete", async (c) => {
-    const body = await c.req.json<{ question?: string }>().catch(() => ({}) as never);
-    return c.json({ ok: services.memory.deleteAnswer(body.question ?? "") });
-  });
+  api.delete("/answers", (c) => c.json({ ok: services.memory.deleteAnswer(c.req.query("question") ?? "") }));
 
   /* ---------- runs ---------- */
 
@@ -536,7 +564,7 @@ export function agentRoutes(
     // The sample forms are served by this app; the browser reaches them on loopback.
     const raw = (body.url ?? "").trim();
     const url = /^\/forms\/[\w-]+\.html$/.test(raw) && opts.localBase ? new URL(raw, opts.localBase) : acceptableUrl(raw);
-    if (!url) return c.json({ error: "paste the form's full address, starting with https://" }, 400);
+    if (!url) return c.json({ error: "paste the form's full address, starting with http:// or https://" }, 400);
     try {
       const run = await services.start(url.toString(), body.autoAdvance !== false);
       return c.json(view(run));
@@ -584,7 +612,7 @@ export function agentRoutes(
     }
   });
 
-  api.post("/apply/:id/close", async (c) => c.json({ ok: await services.close(c.req.param("id")) }));
+  api.delete("/apply/:id", async (c) => c.json({ ok: await services.close(c.req.param("id")) }));
 
   return api;
 }

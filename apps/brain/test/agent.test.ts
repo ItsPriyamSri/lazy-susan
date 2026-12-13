@@ -124,7 +124,7 @@ describe("the answer bank and browser settings", () => {
     const { call } = setup();
     await call("POST", "/answers", { question: "Why this scholarship?", answer: "Because…" });
     expect((await (await call("GET", "/answers")).json()).answers).toHaveLength(1);
-    await call("POST", "/answers/delete", { question: "why this scholarship" });
+    await call("DELETE", `/answers?question=${encodeURIComponent("why this scholarship")}`);
     expect((await (await call("GET", "/answers")).json()).answers).toHaveLength(0);
   });
 
@@ -199,7 +199,7 @@ describe.skipIf(!CHROME)("a run through the API", () => {
     expect(shot.headers.get("content-type")).toBe("image/png");
     expect((await shot.arrayBuffer()).byteLength).toBeGreaterThan(1000);
 
-    expect((await (await call("POST", `/apply/${started.id}/close`)).json()).ok).toBe(true);
+    expect((await (await call("DELETE", `/apply/${started.id}`)).json()).ok).toBe(true);
     expect((await call("GET", `/apply/${started.id}`)).status).toBe(404);
   }, 90_000);
 });

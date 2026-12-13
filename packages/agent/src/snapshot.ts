@@ -79,6 +79,26 @@ function readFrame(opts: { attr: string; start: number }): FrameRead {
     return r.width > 0 && r.height > 0;
   }
 
+  /**
+   * A text box a person could actually see: not see-through, not shrunk to a
+   * dot, not pushed off the page. A form that hides boxes from people should
+   * not get answers from the agent.
+   */
+  function honest(el: Element): boolean {
+    if (!visible(el)) return false;
+    const r = el.getBoundingClientRect();
+    if (r.width < 4 || r.height < 4) return false;
+    if (r.right + window.scrollX <= 0 || r.bottom + window.scrollY <= 0) return false;
+    let opacity = 1;
+    for (let n: Element | null = el; n; n = n.parentElement) {
+      opacity *= Number(getComputedStyle(n).opacity || "1");
+      if (opacity < 0.1) return false;
+    }
+    const st = getComputedStyle(el);
+    if (st.clipPath && st.clipPath !== "none" && /inset\(\s*(50%|100%)/.test(st.clipPath)) return false;
+    return true;
+  }
+
   /** A styled radio or checkbox hides its input and shows its label. */
   function shown(el: Element): boolean {
     if (visible(el)) return true;
@@ -213,7 +233,7 @@ function readFrame(opts: { attr: string; start: number }): FrameRead {
     return { text: humanise(name), raw: name };
   }
 
-  const DECLARE = /\b(i|we)\s+(hereby\s+)?(declare|certify|confirm|affirm|undertake|agree|accept|consent|acknowledge)|\bdeclaration\b|\bundertaking\b|terms (and|&) conditions|privacy policy|i have read/i;
+  const DECLARE = /\b(i|we)\s+(hereby\s+)?(declare|certify|confirm|affirm|undertake|agree|accept|consent|acknowledge)|\bdeclaration\b|\bundertaking\b|terms (and|&) conditions|terms of (use|service)|\b(accept|agree to|consent to)\b.{0,40}\b(terms|policy|conditions|declaration)\b|privacy policy|i have read/i;
   const OTP = /\botp\b|one[\s-]?time (pass|code)|verification code|security code sent/i;
   const PAY = /card number|\bcvv\b|\bcvc\b|name on card|card expiry|upi pin/i;
   const SIGN = /\bsignature\b|sign here|e-?sign/i;
@@ -321,7 +341,9 @@ function readFrame(opts: { attr: string; start: number }): FrameRead {
           members.some((m) => (m as HTMLInputElement).required || m.getAttribute("aria-required") === "true") ||
           (rg?.getAttribute("aria-required") === "true") ||
           starred(gl.raw);
-        const danger = !isRadio && DECLARE.test(gl.text) ? ("declaration" as const) : undefined;
+        // "Do you accept the terms? ○ Yes ○ No" is as much a declaration as a
+        // tick box, so the question and every choice are checked.
+        const danger = DECLARE.test(gl.text) || options.some((o) => DECLARE.test(o)) ? ("declaration" as const) : undefined;
         fields.push({
           id,
           kind: isRadio ? "radio" : "checkboxes",
@@ -338,6 +360,7 @@ function readFrame(opts: { attr: string; start: number }): FrameRead {
     }
 
     if (!shown(el)) continue;
+    if (type !== "checkbox" && role !== "checkbox" && type !== "file" && !honest(el)) continue;
     const { text: label, raw } = rawLabel(el);
     const required =
       (el as HTMLInputElement).required || el.getAttribute("aria-required") === "true" || starred(raw);
@@ -464,6 +487,21 @@ export function classifyButton(text: string): ButtonRole {
   return "other";
 }
 
+function originOf(url: string): string {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return "";
+  }
+}
+
+/** A frame with the page's own origin, or one with no address of its own. */
+function sameSite(frame: Frame, top: string): boolean {
+  const url = frame.url();
+  if (!url || url === "about:blank" || url.startsWith("about:srcdoc")) return true;
+  return originOf(url) === top;
+}
+
 /** Frames worth reading: the page and its same-purpose iframes, never a captcha's. */
 function readable(frame: Frame): boolean {
   const url = frame.url();
@@ -474,6 +512,7 @@ function readable(frame: Frame): boolean {
 /** Reads every frame of the page into one snapshot. */
 export async function snapshot(page: Page): Promise<{ snap: Snapshot; frames: Frame[] }> {
   const frames = page.frames();
+  const top = originOf(page.url());
   const placed: { field: Field; y: number; order: number }[] = [];
   const buttons: Button[] = [];
   const blockers: Blocker[] = [];
@@ -487,6 +526,9 @@ export async function snapshot(page: Page): Promise<{ snap: Snapshot; frames: Fr
       if (!blockers.length) blockers.push({ kind: "captcha", text: "The page has a captcha." });
       continue;
     }
+    // Another site's frame inside the page (an ad, a widget) is not the form
+    // you asked to fill, so nothing of yours is typed into it.
+    if (i > 0 && !sameSite(frame, top)) continue;
     let read: FrameRead;
     try {
       read = await frame.evaluate(readFrame, { attr: ATTR, start });

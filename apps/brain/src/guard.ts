@@ -29,8 +29,9 @@ export const COOKIE = "ls_token";
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
+/** Exact loopback names and addresses only: "127.evil.example" is not one. */
 export function isLoopback(host: string): boolean {
-  return LOOPBACK_HOSTS.has(host) || host.startsWith("127.");
+  return LOOPBACK_HOSTS.has(host) || /^127(\.\d{1,3}){3}$/.test(host);
 }
 
 /** Reads the guard's settings from the environment, refusing an unsafe one. */
