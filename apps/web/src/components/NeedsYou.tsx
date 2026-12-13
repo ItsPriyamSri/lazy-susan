@@ -1,7 +1,5 @@
 import { useState } from "react";
-import { api, getJson } from "../lib/api";
-import type { BriefResponse, Candidate, Verdict } from "../lib/types";
-import { Icon } from "./Icons";
+import type { Candidate, Verdict } from "../lib/types";
 
 export interface NeedItem {
   /** Stable per instance: `${formId}::${key}` or `${formId}::essay::${question}` */
@@ -25,7 +23,6 @@ interface AnswerFn {
  */
 export function NeedsYou(props: {
   items: NeedItem[];
-  briefFormId: string | "all";
   onAnswer: AnswerFn;
   onToast: (text: string) => void;
 }): JSX.Element {
@@ -42,7 +39,6 @@ export function NeedsYou(props: {
             <p className="needs-sub">Nothing needs you. That is the whole point.</p>
           )}
         </div>
-        {hasItems && <BriefButton formId={props.briefFormId} onToast={props.onToast} />}
       </header>
 
       <ul className="needs-list">
@@ -134,50 +130,5 @@ function NeedRow(props: { item: NeedItem; onAnswer: AnswerFn; onToast?: ((text: 
       </div>
       {error && <p className="field-error">{error}</p>}
     </li>
-  );
-}
-
-/** ElevenLabs when there is a key; the script itself when there is not. */
-function BriefButton(props: { formId: string | "all"; onToast: (text: string) => void }): JSX.Element {
-  const [state, setState] = useState<"idle" | "loading" | "done">("idle");
-  const [script, setScript] = useState("");
-  const [audio, setAudio] = useState<string | null>(null);
-
-  const start = async (): Promise<void> => {
-    setState("loading");
-    try {
-      const res = await api(`/api/brief/${props.formId}`);
-      if (res.ok) {
-        if ((res.headers.get("content-type") ?? "").startsWith("audio")) {
-          const url = URL.createObjectURL(await res.blob());
-          setAudio(url);
-          setScript("");
-          await new Audio(url).play();
-        } else {
-          const body = (await res.json()) as BriefResponse;
-          setScript(body.script);
-          setAudio(null);
-        }
-      }
-      // Not ok, or no key: the button dulls out and the list stays on screen.
-      setState("done");
-    } catch {
-      setState("done");
-    }
-  };
-
-  return (
-    <div className="brief">
-      <button type="button" className="btn btn-quiet" onClick={() => void start()} disabled={state === "loading"}>
-        <Icon name="mic" />
-        {state === "loading" ? "Reading…" : "Read the list"}
-      </button>
-      {audio && (
-        <audio controls src={audio} className="brief-audio" aria-label="The spoken list">
-          <track kind="captions" />
-        </audio>
-      )}
-      {script && <p className="brief-script">"{script}"</p>}
-    </div>
   );
 }

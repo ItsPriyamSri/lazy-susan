@@ -7,25 +7,18 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "tsx src/index.ts",
     "dev": "tsx watch src/index.ts",
-    "report": "tsx src/report.ts",
     "test": "vitest run"
   },
   "dependencies": {
     "@hono/node-server": "^1.13.7",
     "@lazy-susan/core": "workspace:*",
-    "@lazy-susan/gemma": "workspace:*",
     "@lazy-susan/reader": "workspace:*",
     "hono": "^4.6.12",
     "pdf-lib": "^1.17.1",
-    "@lazy-susan/sentry": "workspace:*",
-    "@lazy-susan/elevenlabs": "workspace:*",
-    "@lazy-susan/auth0": "workspace:*",
-    "@lazy-susan/atlas": "workspace:*",
-    "@lazy-susan/render": "workspace:*",
-    "@lazy-susan/browserbase": "workspace:*",
     "@lazy-susan/llm": "workspace:*",
     "@lazy-susan/profile": "workspace:*",
-    "@lazy-susan/agent": "workspace:*"
+    "@lazy-susan/agent": "workspace:*",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "tsx": "^4.19.2",

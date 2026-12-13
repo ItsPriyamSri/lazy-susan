@@ -1,7 +1,10 @@
-# The app reads a folder of documents, fills a form, and can open a browser on
-# a page to type the result. The browser is the only system dependency: it is
-# here so the fill works on a deployment with no key at all. Headless, because
-# a container has no screen.
+# Lazy Susan in a container: the API, the web page, and a headless Chromium for
+# the agent to fill forms in. poppler-utils renders scanned PDFs for a model
+# with vision.
+#
+# A container listens on the network, so it needs a token:
+#   docker run -p 4757:4757 -e LS_TOKEN=$(openssl rand -hex 24) -v ls-data:/app/apps/brain/out lazy-susan
+# then open http://localhost:4757/?token=<that token> once.
 
 FROM node:22-slim
 
@@ -11,14 +14,12 @@ ENV PNPM_HOME=/pnpm \
 
 RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
 
-# Chromium and a font it can draw text with. Without these the portal route has
-# nothing to launch on a host that is not a laptop.
+# Chromium and a font it can draw text with, so the agent has a browser to drive.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends chromium fonts-liberation poppler-utils \
  && rm -rf /var/lib/apt/lists/*
 
-ENV CHROME_PATH=/usr/bin/chromium \
-    PORTAL_HEADLESS=1
+ENV CHROME_PATH=/usr/bin/chromium
 
 WORKDIR /app
 
@@ -31,8 +32,15 @@ RUN pnpm install --frozen-lockfile --prod=false \
  && pnpm build \
  && pnpm store prune
 
-ENV PORT=4757
+# Bind every interface inside the container; the server refuses to start this
+# way unless LS_TOKEN is set.
+ENV PORT=4757 \
+    HOST=0.0.0.0
 EXPOSE 4757
+
+# Run as the image's unprivileged user, not root.
+RUN mkdir -p /app/apps/brain/out && chown -R node:node /app/apps/brain/out /app/packages/corpus
+USER node
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||4757)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"

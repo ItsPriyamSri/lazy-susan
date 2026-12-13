@@ -1,13 +1,10 @@
 /**
- * Every call to the brain goes through here. When the API is protected the
- * token is the one Auth0 handed to the page and the page put in sessionStorage;
- * when it is not, this is an ordinary fetch.
+ * Every call to the brain goes through here. When the server needs a token it
+ * is a same-site cookie set when the page was first opened with ?token=…, so
+ * the browser sends it without the page ever holding it.
  */
 export function api(path: string, init?: RequestInit): Promise<Response> {
-  const token = sessionStorage.getItem("lazy-susan-token");
-  const headers = new Headers(init?.headers);
-  if (token) headers.set("authorization", `Bearer ${token}`);
-  return fetch(path, { ...init, headers });
+  return fetch(path, { credentials: "same-origin", ...init });
 }
 
 /** The body of a failed request is the server's own sentence. Keep it. */

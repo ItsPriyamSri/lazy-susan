@@ -1,5 +1,4 @@
 import type { FieldResult, FillResponse, FormResponse } from "../lib/types";
-import { BrowserPanel, type BrowserView } from "./BrowserPanel";
 import { EssayCard, type EssayCardState } from "./EssayCard";
 import { FieldRow } from "./FieldRow";
 import { Icon } from "./Icons";
@@ -21,12 +20,8 @@ export interface FormViewProps {
   onEssayQuestion: (slot: string, question: string) => void;
   onEssayModel: (slot: string, question: string) => void;
   answerFallbackKey: string;
-  browser: BrowserView | null;
-  browserBusy: boolean;
-  browserError: string | null;
-  onPortal: () => void;
-  onRefill: () => void;
-  onBrowserClose: () => void;
+  /** Opens this sample in the agent's real browser. */
+  onOpenInBrowser: () => void;
   fillBusy: boolean;
   fill: FillResponse | null;
   fillError: string | null;
@@ -35,7 +30,7 @@ export interface FormViewProps {
 
 const MONTH_OPTIONS = [1, 3, 6, 12];
 
-/** The one form's whole surface: fields, paragraph drafts, actions, the browser. */
+/** The one form's whole surface: fields, paragraph drafts and actions. */
 export function FormView(props: FormViewProps): JSX.Element {
   const run = props.res.run;
 
@@ -155,16 +150,18 @@ export function FormView(props: FormViewProps): JSX.Element {
       )}
 
       {props.form.kind === "html" && (
-        <BrowserPanel
-          formId={props.form.id}
-          formTitle={props.form.title}
-          view={props.browser}
-          busy={props.browserBusy}
-          error={props.browserError}
-          onStart={props.onPortal}
-          onRefill={props.onRefill}
-          onClose={props.onBrowserClose}
-        />
+        <section className="card browser-cta" aria-label="Fill it in a real browser">
+          <div>
+            <h3 className="section-title">Fill it in a real browser</h3>
+            <p className="muted">
+              The agent opens this form, types what your profile proves and stops at anything that is yours. It never
+              presses Submit.
+            </p>
+          </div>
+          <button type="button" className="btn btn-secondary" onClick={props.onOpenInBrowser}>
+            Open in the agent
+          </button>
+        </section>
       )}
     </div>
   );

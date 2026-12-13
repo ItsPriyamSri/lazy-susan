@@ -176,6 +176,17 @@ export function runOf(state: AppState, formId: string, rules: RuleSet): RunResul
   return runForm(form, state.index, rules, new Date().toISOString());
 }
 
+/**
+ * Writes a first draft from the facts. The person's own model, when they gave
+ * a key; nothing else ever writes in their name.
+ */
+export type Drafter = (ask: {
+  question: string;
+  facts: { key: string; value: string }[];
+  maxWords: number;
+  context: string;
+}) => Promise<string>;
+
 export interface EssayView {
   draft: EssayDraft;
   source: "model" | "templates";
@@ -188,7 +199,7 @@ export async function essayFor(
   state: AppState,
   formId: string,
   question: string,
-  allowModel: boolean,
+  drafter?: Drafter,
 ): Promise<EssayView> {
   const spec = state.forms.find((f) => f.id === formId);
   const maxWords = spec?.fields.find((f) => f.type === "textarea")?.maxWords ?? 200;
@@ -220,15 +231,17 @@ export async function essayFor(
   let source: "model" | "templates" = "templates";
   let ms: number | undefined;
 
-  try {
-    const { draftEssay } = await import("@lazy-susan/gemma");
-    const draft = await draftEssay(question, facts, maxWords, allowModel, state.context.text);
-    text = draft.text;
-    source = "model";
-    ms = draft.ms;
-  } catch (err) {
-    console.error(`[essay] no model answer: ${(err as Error).message}`);
-    text = composeDraft(facts);
+  if (drafter) {
+    const started = Date.now();
+    try {
+      text = (await drafter({ question, facts, maxWords, context: state.context.text })).trim();
+      if (text) {
+        source = "model";
+        ms = Date.now() - started;
+      }
+    } catch (err) {
+      console.error(`[essay] the model did not answer: ${(err as Error).message}`);
+    }
   }
 
   if (!text) text = composeDraft(facts);

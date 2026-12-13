@@ -48,7 +48,6 @@ export function Overview(props: {
 
       <NeedsYou
         items={props.needs}
-        briefFormId="all"
         onAnswer={props.onAnswer}
         onToast={props.onToast}
       />

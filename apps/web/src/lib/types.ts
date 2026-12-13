@@ -182,37 +182,6 @@ export interface UndoResponse {
   after: string;
 }
 
-export interface Outcome {
-  handle: string;
-  label: string;
-  key: string | null;
-  type: string;
-  tag: string;
-  status: "filled" | "open" | "not-ours";
-  value?: string;
-  reason?: string;
-}
-
-export interface PortalPlan {
-  values?: Record<string, string>;
-  open?: Record<string, string>;
-  files?: Record<string, string>;
-  byLabel?: Record<string, string>;
-}
-
-export interface PortalResponse {
-  id: string;
-  formId?: string;
-  mode: string;
-  liveView?: string;
-  url: string;
-  outcomes: Outcome[];
-  /** Base64 of a PNG screenshot; empty string when there is nothing to show. */
-  screenshot?: string;
-  plan?: PortalPlan;
-  error?: string;
-}
-
 export interface FillResponse {
   kind: "pdf" | "html";
   file: string;
@@ -244,7 +213,3 @@ export interface UploadResponse {
   };
 }
 
-export interface BriefResponse {
-  spoken: boolean;
-  script: string;
-}

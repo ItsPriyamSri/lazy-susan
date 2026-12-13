@@ -13,12 +13,7 @@
     "start": "pnpm --filter @lazy-susan/brain start",
     "corpus": "python3 packages/corpus/tools/make_docs.py && python3 packages/corpus/tools/make_office_docs.py",
     "read": "pnpm --filter @lazy-susan/reader read",
-    "warm": "pnpm --filter @lazy-susan/gemma warm",
-    "night": "pnpm corpus && pnpm read",
-    "report": "pnpm --filter @lazy-susan/brain report",
-    "worker": "pnpm --filter @lazy-susan/temporal worker",
-    "night:durable": "pnpm --filter @lazy-susan/temporal night",
-    "verify:night": "pnpm --filter @lazy-susan/temporal verify"
+    "night": "pnpm corpus && pnpm read"
   },
   "devDependencies": {
     "typescript": "^5.6.3",
@@ -26,9 +21,7 @@
   },
   "pnpm": {
     "onlyBuiltDependencies": [
-      "@swc/core",
-      "esbuild",
-      "protobufjs"
+      "esbuild"
     ]
   }
 }

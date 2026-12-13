@@ -27,8 +27,8 @@ const VIA: Record<NonNullable<FieldReport["via"]>, string> = {
  * declaration, a captcha, Submit. Your answers here go into the form and into
  * the answer bank.
  */
-export function ApplyPage(props: { onToast: (text: string) => void }): JSX.Element {
-  const [url, setUrl] = useState("");
+export function ApplyPage(props: { initialUrl?: string; onToast: (text: string) => void }): JSX.Element {
+  const [url, setUrl] = useState(props.initialUrl ?? "");
   const [autoAdvance, setAutoAdvance] = useState(true);
   const [run, setRun] = useState<RunView | null>(null);
   const [error, setError] = useState<string | null>(null);

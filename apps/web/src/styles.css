@@ -1149,24 +1149,6 @@ select {
   max-width: 620px;
 }
 
-.brief {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-}
-
-.brief-audio {
-  height: 32px;
-}
-
-.brief-script {
-  font-size: 11.5px;
-  color: var(--faint);
-  max-width: 260px;
-  text-align: right;
-}
-
 /* -------------------------------- context -------------------------------- */
 
 .context-head {
@@ -1350,137 +1332,20 @@ select {
   max-width: 640px;
 }
 
-/* -------------------------------- browser -------------------------------- */
+/* ------------------------------ browser cta ------------------------------ */
 
-.browser-head {
+.browser-cta {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
+  gap: 16px;
 }
 
-.browser-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.browser-frame {
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  background: #1b1c1f;
-}
-
-.browser-scroll {
-  max-height: 440px;
-  overflow-y: auto;
-}
-
-.browser-frame img {
-  width: 100%;
-  display: block;
-  height: auto;
-}
-
-.browser-address {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  background: #1d1e21;
-  border-bottom: 1px solid var(--border-strong);
-}
-
-.browser-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--ok);
-  flex: none;
-}
-
-.browser-url {
-  font-family: var(--mono);
-  font-size: 11.5px;
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.browser-live {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  padding: 10px 12px;
-  border: 1px solid rgba(94, 106, 210, 0.5);
-  background: rgba(94, 106, 210, 0.12);
-  border-radius: var(--radius);
-}
-
-.browser-note {
-  margin-top: 10px;
+.browser-cta .muted {
+  margin: 4px 0 0;
   font-size: 12.5px;
-  color: var(--faint);
-}
-
-.browser-groups {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px;
-  margin-top: 14px;
-}
-
-.o-group {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 10px 12px;
-  background: var(--bg);
-}
-
-.o-ok .o-title {
-  color: var(--ok);
-}
-
-.o-amber .o-title {
-  color: var(--amber);
-}
-
-.o-grey .o-title {
   color: var(--muted);
-}
-
-.o-list {
-  margin-top: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.o-row {
-  font-size: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.o-label {
-  color: var(--text);
-}
-
-.o-reason {
-  color: var(--faint);
-  font-size: 11.5px;
-}
-
-.o-empty {
-  font-size: 11.5px;
-  color: var(--faint);
-  margin-top: 6px;
-  display: block;
+  max-width: 560px;
 }
 
 /* -------------------------------- actions -------------------------------- */

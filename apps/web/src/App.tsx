@@ -7,7 +7,6 @@ import type {
   FillResponse,
   FormResponse,
   HealthResponse,
-  PortalResponse,
   UndoResponse,
 } from "./lib/types";
 import { FormView } from "./components/FormView";
@@ -19,7 +18,6 @@ import { TopBar } from "./components/TopBar";
 import { Toasts } from "./components/Toasts";
 import type { NeedItem } from "./components/NeedsYou";
 import type { EssayCardState } from "./components/EssayCard";
-import type { BrowserView } from "./components/BrowserPanel";
 import { messageOf } from "./components/Proof";
 import { ApplyPage } from "./components/ApplyPage";
 import { ProfilePage } from "./components/ProfilePage";
@@ -45,9 +43,7 @@ export default function App(): JSX.Element {
   const [runs, setRuns] = useState<Record<string, FormResponse | undefined>>({});
   const [months, setMonths] = useState(3);
   const [essays, setEssays] = useState<Record<string, EssayCardState[]>>({});
-  const [browser, setBrowser] = useState<BrowserView | null>(null);
-  const [browserBusy, setBrowserBusy] = useState(false);
-  const [browserError, setBrowserError] = useState<string | null>(null);
+  const [applyUrl, setApplyUrl] = useState("");
   const [fillBusy, setFillBusy] = useState(false);
   const [fill, setFill] = useState<Record<string, FillResponse | undefined>>({});
   const [fillError, setFillError] = useState<string | null>(null);
@@ -232,56 +228,11 @@ export default function App(): JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runs]);
 
-  // --- the browser ----------------------------------------------------------
+  // --- the open form --------------------------------------------------------
   const activeForm = useMemo(
     () => (route.kind === "form" ? state?.forms.find((f) => f.id === route.formId) : undefined),
     [route, state],
   );
-
-  const portalStart = useCallback(async (): Promise<void> => {
-    if (!activeForm) return;
-    setBrowserBusy(true);
-    setBrowserError(null);
-    try {
-      const r = await postJson<PortalResponse>("/api/portal/start", { formId: activeForm.id, months });
-      if (r.error) setBrowserError(r.error);
-      setBrowser({ response: r });
-    } catch (e) {
-      setBrowserError(messageOf(e));
-    } finally {
-      setBrowserBusy(false);
-    }
-  }, [activeForm, months]);
-
-  const portalRefill = useCallback(async (): Promise<void> => {
-    const id = browser?.response.id;
-    if (!activeForm || !id) return;
-    setBrowserBusy(true);
-    setBrowserError(null);
-    try {
-      const r = await postJson<PortalResponse>(`/api/portal/refill/${id}`, {
-        formId: activeForm.id,
-        months,
-      });
-      setBrowser({ response: { ...r, url: r.url ?? browser?.response.url ?? "" } });
-    } catch (e) {
-      setBrowserError(messageOf(e));
-    } finally {
-      setBrowserBusy(false);
-    }
-  }, [activeForm, browser, months]);
-
-  const portalClose = useCallback(async (): Promise<void> => {
-    const id = browser?.response.id;
-    if (!id) return;
-    try {
-      await postJson(`/api/portal/close/${id}`, {});
-      setBrowser(null);
-      toast("Browser closed. Nothing was sent anywhere.");
-    } catch (e) {
-      setBrowserError(messageOf(e));
-    }
-  }, [browser, toast]);
 
   const doFill = useCallback(async (): Promise<void> => {
     if (!activeForm) return;
@@ -380,7 +331,7 @@ export default function App(): JSX.Element {
   } else if (status === "down") {
     body = <ApiBanner onRetry={() => void load()} />;
   } else if (route.kind === "apply") {
-    body = <ApplyPage onToast={toast} />;
+    body = <ApplyPage key={applyUrl} initialUrl={applyUrl} onToast={toast} />;
   } else if (route.kind === "profile") {
     body = <ProfilePage onToast={toast} onChanged={() => void refresh().catch(() => undefined)} />;
   } else if (route.kind === "settings") {
@@ -414,12 +365,10 @@ export default function App(): JSX.Element {
         onEssayQuestion={(slot, q) => void askEssay(activeForm.id, slot, q, false)}
         onEssayModel={(slot, q) => void askEssay(activeForm.id, slot, q, true)}
         answerFallbackKey={fallbackKey}
-        browser={browser}
-        browserBusy={browserBusy}
-        browserError={browserError}
-        onPortal={() => void portalStart()}
-        onRefill={() => void portalRefill()}
-        onBrowserClose={() => void portalClose()}
+        onOpenInBrowser={() => {
+          setApplyUrl(`/forms/${activeForm.id}.html`);
+          goPage("apply");
+        }}
         fillBusy={fillBusy}
         fill={fill[activeForm.id] ?? null}
         fillError={fillError}
@@ -459,7 +408,7 @@ export default function App(): JSX.Element {
         <TopBar
           title={title}
           readAt={state?.readAt}
-          busy={browserBusy || fillBusy}
+          busy={fillBusy}
           onRefresh={() => void refresh().catch(() => undefined)}
         />
         <main className="content">{body}</main>
